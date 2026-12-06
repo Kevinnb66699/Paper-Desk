@@ -4,6 +4,16 @@ set -euo pipefail
 source_dir=$(cd "$(dirname "$0")" && pwd)
 project_dir=$(dirname "$source_dir")
 app="$project_dir/Paper Desk.app"
+feed_url=${PAPER_DESK_UPDATE_FEED_URL:-}
+public_key=${PAPER_DESK_UPDATE_PUBLIC_KEY:-}
+
+if [ -n "$feed_url" ] || [ -n "$public_key" ]; then
+    if [[ ! "$feed_url" =~ ^https://[^/[:space:]]+(/[^[:space:]]*)?$ ]] ||
+       [[ ! "$public_key" =~ ^[A-Za-z0-9+/]{43}=$ ]]; then
+        echo '启用更新需要 HTTPS appcast 地址和 Base64 编码的 Sparkle EdDSA 公钥。' >&2
+        exit 1
+    fi
+fi
 
 uv=$(command -v uv || true)
 if [ -z "$uv" ]; then
@@ -40,6 +50,38 @@ cp "$source_dir/device_bridge.py" "$source_dir/network_bridge.py" "$source_dir/w
     "$source_dir/PaperDesk.icns" "$project_dir/export_notes.py" "$resources/"
 ditto "$source_dir/en.lproj" "$resources/en.lproj"
 ditto "$source_dir/zh-Hans.lproj" "$resources/zh-Hans.lproj"
+
+sparkle_args=()
+if [ -n "$feed_url" ]; then
+    sparkle_version=2.10.1
+    sparkle_sha256=1a856d2a9edb8e628de88121d7be04cf0e2167f8641650b78fca00b14244cf27
+    sparkle_archive="$build_dir/Sparkle-$sparkle_version.tar.xz"
+    if [ -n "${PAPER_DESK_SPARKLE_ARCHIVE:-}" ]; then
+        cp "$PAPER_DESK_SPARKLE_ARCHIVE" "$sparkle_archive"
+    else
+        curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' \
+            "https://github.com/sparkle-project/Sparkle/releases/download/$sparkle_version/Sparkle-$sparkle_version.tar.xz" \
+            --output "$sparkle_archive"
+    fi
+    if [ "$(shasum -a 256 < "$sparkle_archive" | cut -d ' ' -f 1)" != "$sparkle_sha256" ]; then
+        echo 'Sparkle 发布包的 SHA-256 校验失败。' >&2
+        exit 1
+    fi
+    mkdir -p "$contents/Frameworks"
+    tar -xf "$sparkle_archive" -C "$contents/Frameworks" Sparkle.framework
+
+    plutil -insert SUFeedURL -string "$feed_url" "$contents/Info.plist"
+    plutil -insert SUPublicEDKey -string "$public_key" "$contents/Info.plist"
+    plutil -insert SUEnableAutomaticChecks -bool YES "$contents/Info.plist"
+    plutil -insert SUAllowsAutomaticUpdates -bool NO "$contents/Info.plist"
+    plutil -insert SUVerifyUpdateBeforeExtraction -bool YES "$contents/Info.plist"
+    plutil -insert SURequireSignedFeed -bool YES "$contents/Info.plist"
+    plutil -insert SUSignedFeedFailureExpirationInterval -integer 0 "$contents/Info.plist"
+
+    sparkle_args=(-D PAPER_DESK_SPARKLE -F "$contents/Frameworks" -framework Sparkle
+        -Xlinker -rpath -Xlinker '@loader_path/../Frameworks')
+fi
+
 plutil -lint "$contents/Info.plist" "$resources/en.lproj/InfoPlist.strings" \
     "$resources/zh-Hans.lproj/InfoPlist.strings" >/dev/null
 xcrun swiftc -parse-as-library -O \
@@ -47,9 +89,10 @@ xcrun swiftc -parse-as-library -O \
     -module-cache-path "$build_dir/swift-cache" \
     "$source_dir/PaperDesk.swift" "$source_dir/NetworkSettings.swift" "$source_dir/DeviceFolderPicker.swift" \
     "$source_dir/Localization.swift" \
+    "${sparkle_args[@]+"${sparkle_args[@]}"}" \
     -o "$contents/MacOS/PaperDesk"
 codesign --force --sign - "$staged_app"
-codesign --verify --strict "$staged_app"
+codesign --verify --deep --strict "$staged_app"
 
 if [ -e "$app" ]; then
     previous="$build_dir/previous.app"

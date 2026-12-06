@@ -3,6 +3,9 @@ import Darwin
 import ImageIO
 import SwiftUI
 import UniformTypeIdentifiers
+#if PAPER_DESK_SPARKLE
+import Sparkle
+#endif
 
 struct PaperFile: Identifiable {
     let path: String
@@ -1861,12 +1864,40 @@ private struct PairingSheet: View {
 }
 
 @MainActor
-private final class PaperDeskAppDelegate: NSObject, NSApplicationDelegate {
+private final class PaperDeskAppDelegate: NSObject, NSApplicationDelegate, ObservableObject {
     let model = PaperDeskModel()
     private var screenshotItem: NSStatusItem?
     private var feedback: Task<Void, Never>?
 
+#if PAPER_DESK_SPARKLE
+    @Published private(set) var canCheckForUpdates = false
+    private lazy var updaterController = SPUStandardUpdaterController(
+        startingUpdater: false, updaterDelegate: self, userDriverDelegate: nil
+    )
+
+    func checkForUpdates() {
+        guard !model.busy, canCheckForUpdates else { return }
+        updaterController.checkForUpdates(nil)
+    }
+
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        guard updaterController.updater.sessionInProgress, model.busy else { return .terminateNow }
+        let alert = NSAlert()
+        alert.messageText = tr("正在操作电子纸", "Digital Paper Operation in Progress")
+        alert.informativeText = tr(
+            "请等待操作结束，再退出或安装更新。",
+            "Wait for the operation to finish before quitting or installing an update."
+        )
+        alert.runModal()
+        return .terminateCancel
+    }
+#endif
+
     func applicationDidFinishLaunching(_ notification: Notification) {
+#if PAPER_DESK_SPARKLE
+        updaterController.startUpdater()
+        updaterController.updater.publisher(for: \.canCheckForUpdates).assign(to: &$canCheckForUpdates)
+#endif
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         if let button = item.button {
             button.image = NSImage(systemSymbolName: "camera", accessibilityDescription: nil)
@@ -1909,13 +1940,34 @@ private final class PaperDeskAppDelegate: NSObject, NSApplicationDelegate {
     }
 }
 
-private struct ScreenshotCommands: Commands {
+#if PAPER_DESK_SPARKLE
+extension PaperDeskAppDelegate: SPUUpdaterDelegate {
+    func updater(_ updater: SPUUpdater, mayPerform updateCheck: SPUUpdateCheck) throws {
+        guard model.busy else { return }
+        throw NSError(
+            domain: "local.paperdesk.update", code: 1,
+            userInfo: [NSLocalizedDescriptionKey: tr(
+                "请等待电子纸操作结束，再检查更新。",
+                "Wait for the Digital Paper operation to finish before checking for updates."
+            )]
+        )
+    }
+}
+#endif
+
+private struct PaperDeskCommands: Commands {
+    @ObservedObject var delegate: PaperDeskAppDelegate
     @ObservedObject var model: PaperDeskModel
-    let capture: () -> Void
 
     var body: some Commands {
+#if PAPER_DESK_SPARKLE
+        CommandGroup(after: .appInfo) {
+            Button(tr("检查更新…", "Check for Updates…"), action: delegate.checkForUpdates)
+                .disabled(model.busy || !delegate.canCheckForUpdates)
+        }
+#endif
         CommandMenu(tr("截图", "Screenshot")) {
-            Button(tr("截取电子纸屏幕", "Capture Digital Paper Screen"), action: capture)
+            Button(tr("截取电子纸屏幕", "Capture Digital Paper Screen"), action: delegate.captureScreenshot)
                 .disabled(model.busy)
             Button(tr("另存最近截图…", "Save Latest Screenshot…")) { model.saveLatestScreenshot() }
                 .disabled(model.latestScreenshot == nil || model.busy)
@@ -1930,6 +1982,6 @@ struct PaperDeskApp: App {
     var body: some Scene {
         Window("Paper Desk", id: "main") { PaperDeskView(model: delegate.model) }
             .defaultSize(width: 1000, height: 620)
-            .commands { ScreenshotCommands(model: delegate.model, capture: delegate.captureScreenshot) }
+            .commands { PaperDeskCommands(delegate: delegate, model: delegate.model) }
     }
 }

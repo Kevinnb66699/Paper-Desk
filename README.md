@@ -10,6 +10,8 @@ Download the `.dmg` from GitHub Releases, open it, and drag **Paper Desk** to **
 
 Paper Desk uses your preferred supported language. To choose English or Simplified Chinese for this app, open **System Settings → General → Language & Region → Applications**, add **Paper Desk**, and select the language. Quit and reopen the app to apply the change. [Apple’s app language instructions](https://support.apple.com/guide/mac-help/change-the-system-language-mh26684/mac)
 
+Starting with version 1.4, the GitHub build checks for new versions of Paper Desk in the background. You can also choose **Paper Desk → Check for Updates…**. Paper Desk asks before installing a verified update and relaunching. [Signed update feed](https://deskmotion.jiling.chat/paper-desk/appcast.xml)
+
 ## Connect and transfer files
 
 1. Connect your Mac and Digital Paper to the same reachable network. Open Paper Desk and click **Connect to Digital Paper** to discover your device, or enter its IP address. For first-time setup, enter the IP address, click **Pair Device**, and enter the PIN shown on Digital Paper. Paper Desk can reuse compatible pairing credentials already on your Mac.
@@ -28,6 +30,8 @@ You can create and delete folders, rename or delete files, move files between fo
 ## Build from source
 
 Install `uv` and the Xcode Command Line Tools. From the project directory, run `bash mac_app/build.sh`. The script builds `Paper Desk.app` for the architecture of your Mac.
+
+To enable Sparkle in a source build, supply an HTTPS appcast URL in `PAPER_DESK_UPDATE_FEED_URL` and its EdDSA public key in `PAPER_DESK_UPDATE_PUBLIC_KEY`. You can pass the pinned Sparkle archive in `PAPER_DESK_SPARKLE_ARCHIVE` for an offline build. Keep the corresponding signing key on the release Mac and publish the signed appcast after the signed installer is available at its HTTPS URL. [Sparkle’s publishing guide](https://sparkle-project.org/documentation/publishing/)
 
 ## Export from the command line
 
@@ -57,3 +61,4 @@ PAPER_DESK_LANGUAGE=en uv run export_notes.py --source 'Document/Course/Handout.
 
 - Paper Desk uses the community-maintained Python client to communicate with Sony Digital Paper. [janten/dpt-rp1-py](https://github.com/janten/dpt-rp1-py)
 - The app’s device protocol work draws on the community-maintained interface documentation. [DPT-RP1/DigitalPaperApp](https://github.com/DPT-RP1/DigitalPaperApp) · [Device API reference](https://github.com/DPT-RP1/DigitalPaperApp/blob/master/doc/endpoints.json)
+- Sparkle handles signed in-app updates on macOS. [Sparkle](https://sparkle-project.org/)

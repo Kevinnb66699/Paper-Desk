@@ -10,6 +10,8 @@ Paper Desk 是用于管理 Sony DPT-RP1 / DPT-CP1 上 PDF 和笔记的 macOS App
 
 如需为 Paper Desk 单独选择语言，打开「系统设置 → 通用 → 语言与地区 → 应用程序」，添加 Paper Desk 并选择简体中文或 English。退出并重新打开 App 后生效。 [Apple 的应用语言设置说明](https://support.apple.com/zh-cn/guide/mac-help/mh26684/mac)
 
+从 1.4 起，GitHub 提供的安装版会在后台检查新版本。也可以在菜单栏点「Paper Desk → 检查更新…」。验证更新签名后，App 会询问是否安装并重新启动。 [签名更新源](https://deskmotion.jiling.chat/paper-desk/appcast.xml)
+
 ## Paper Desk 桌面 App
 
 打开 `Paper Desk.app`。将 Mac 和电子纸连到同一个可互访的局域网，点「连接电子纸」自动发现，或输入电子纸当前的 IP。已有的 `dptrp1` 或索尼官方 App 配对可直接使用。首次使用时可填 IP 后点「首次配对」，在 App 里输入电子纸显示的 PIN。
@@ -69,3 +71,4 @@ uv run export_notes.py --source 'Document/课程/讲义.pdf'
 
 - Paper Desk 使用社区维护的 Python 客户端与电子纸通信。 [janten/dpt-rp1-py](https://github.com/janten/dpt-rp1-py)
 - 设备接口的字段及用法参考了社区整理的接口文档。 [DPT-RP1/DigitalPaperApp](https://github.com/DPT-RP1/DigitalPaperApp) · [接口文档](https://github.com/DPT-RP1/DigitalPaperApp/blob/master/doc/endpoints.json)
+- App 内更新由 Sparkle 提供。 [Sparkle](https://sparkle-project.org/)
