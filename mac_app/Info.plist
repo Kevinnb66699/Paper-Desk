@@ -3,7 +3,7 @@
 <plist version="1.0">
 <dict>
     <key>CFBundleDevelopmentRegion</key>
-    <string>zh_CN</string>
+    <string>en</string>
     <key>CFBundleDisplayName</key>
     <string>Paper Desk</string>
     <key>CFBundleExecutable</key>
@@ -19,7 +19,7 @@
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>CFBundleShortVersionString</key>
-    <string>1.2</string>
+    <string>1.3</string>
     <key>CFBundleURLTypes</key>
     <array>
         <dict>
@@ -34,7 +34,7 @@
         </dict>
     </array>
     <key>CFBundleVersion</key>
-    <string>4</string>
+    <string>5</string>
     <key>LSApplicationCategoryType</key>
     <string>public.app-category.utilities</string>
     <key>LSMinimumSystemVersion</key>
@@ -46,6 +46,6 @@
         <string>_dp_readmoo._tcp</string>
     </array>
     <key>NSLocalNetworkUsageDescription</key>
-    <string>Paper Desk 需要访问本地网络来连接电子纸并传输 PDF。</string>
+    <string>Paper Desk needs local network access to connect to your Sony Digital Paper and transfer PDFs.</string>
 </dict>
 </plist>

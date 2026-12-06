@@ -21,10 +21,10 @@ struct PaperAccessPoint: Decodable, Identifiable, Sendable {
     var id: String { name + "\u{0}" + (security ?? "") }
     var securityLabel: String {
         switch security {
-        case "nonsec", "open": "开放"
-        case "psk": "WPA2 个人级"
-        case "eap": "802.1X 企业级"
-        default: security ?? "安全方式未知"
+        case "nonsec", "open": tr("开放", "Open")
+        case "psk": tr("WPA2 个人级", "WPA2 Personal")
+        case "eap": tr("802.1X 企业级", "802.1X Enterprise")
+        default: security ?? tr("安全方式未知", "Unknown Security")
         }
     }
 }
@@ -40,11 +40,11 @@ struct PaperNetworkDetails: Sendable {
 
     var penBatteryLabel: String {
         switch penBatteryLevel {
-        case 100: "正常档（上报 100）"
-        case 15: "低电量档（上报 15）"
-        case 5: "极低电量档（上报 5）"
-        case let value?: "\(value)%（固件上报）"
-        case nil: "未读到"
+        case 100: tr("正常档（上报 100）", "Normal (reported as 100)")
+        case 15: tr("低电量档（上报 15）", "Low (reported as 15)")
+        case 5: tr("极低电量档（上报 5）", "Very low (reported as 5)")
+        case let value?: tr("\(value)%（固件上报）", "\(value)% (reported by firmware)")
+        case nil: tr("未读到", "Unavailable")
         }
     }
 }
@@ -61,10 +61,15 @@ struct PaperWiFiProfile: Encodable, Sendable {
 }
 
 struct NetworkSettings: View {
-    private enum Page: String, CaseIterable, Identifiable {
-        case connection = "设备连接"
-        case wifi = "电子纸 Wi‑Fi"
+    private enum Page: CaseIterable, Identifiable {
+        case connection, wifi
         var id: Self { self }
+        var label: String {
+            switch self {
+            case .connection: tr("设备连接", "Connection")
+            case .wifi: tr("电子纸 Wi‑Fi", "Device Wi-Fi")
+            }
+        }
     }
 
     private enum Security: String, CaseIterable, Identifiable {
@@ -73,8 +78,8 @@ struct NetworkSettings: View {
         var enterprise: Bool { self == .peap || self == .tls }
         var label: String {
             switch self {
-            case .psk: "WPA2 个人级"
-            case .nonsec: "开放网络"
+            case .psk: tr("WPA2 个人级", "WPA2 Personal")
+            case .nonsec: tr("开放网络", "Open Network")
             case .peap: "802.1X PEAP / MSCHAPv2"
             case .tls: "802.1X EAP‑TLS"
             }
@@ -109,10 +114,10 @@ struct NetworkSettings: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack {
-                Text("网络设置").font(.title2.bold())
+                Text(tr("网络设置", "Network Settings")).font(.title2.bold())
                 Spacer()
-                Picker("页面", selection: $page) {
-                    ForEach(Page.allCases) { Text($0.rawValue).tag($0) }
+                Picker(tr("页面", "Page"), selection: $page) {
+                    ForEach(Page.allCases) { Text($0.label).tag($0) }
                 }
                 .labelsHidden()
                 .pickerStyle(.segmented)
@@ -143,8 +148,8 @@ struct NetworkSettings: View {
                 if model.busy { ProgressView().controlSize(.small) }
                 Text(model.status).font(.callout)
                 Spacer()
-                if model.canCancel { Button("停止") { model.cancel() } }
-                Button("完成") { dismiss() }
+                if model.canCancel { Button(tr("停止", "Stop")) { model.cancel() } }
+                Button(tr("完成", "Done")) { dismiss() }
                     .buttonStyle(.borderedProminent)
                     .disabled(model.busy)
             }
@@ -160,25 +165,25 @@ struct NetworkSettings: View {
         .task {
             if !model.host.isEmpty && model.networkDetails == nil { model.loadNetwork() }
         }
-        .confirmationDialog("将 Wi‑Fi 写入电子纸？", isPresented: $confirmWrite, titleVisibility: .visible) {
-            Button("写入并尝试连接") { submitProfile() }
+        .confirmationDialog(tr("将 Wi‑Fi 写入电子纸？", "Save Wi-Fi to Digital Paper?"), isPresented: $confirmWrite, titleVisibility: .visible) {
+            Button(tr("写入并尝试连接", "Save and Try to Connect")) { submitProfile() }
         } message: {
-            Text("电子纸可能立即尝试加入 \(ssid)，当前连接可能断开。换网后请在 App 中查找设备或输入新 IP。")
+            Text(tr("电子纸可能立即尝试加入 \(ssid)，当前连接可能断开。换网后请在 App 中查找设备或输入新 IP。", "Digital Paper may try to join \(ssid) immediately and drop the current connection. After it switches networks, use Discover Devices or enter the new IP address."))
         }
     }
 
     private var connectionPage: some View {
         Group {
-            section("连接地址") {
+            section(tr("连接地址", "Connection Address")) {
                 HStack {
-                    TextField("电子纸 IP 地址", text: $model.address)
+                    TextField(tr("电子纸 IP 地址", "Digital Paper IP Address"), text: $model.address)
                         .textFieldStyle(.roundedBorder)
-                        .accessibilityLabel("连接地址")
-                Button("检测连接") { model.diagnoseConnection() }.disabled(model.busy || model.host.isEmpty)
-                    Button("发现设备") { model.discover() }
+                        .accessibilityLabel(tr("连接地址", "Connection Address"))
+                    Button(tr("检测连接", "Test Connection")) { model.diagnoseConnection() }.disabled(model.busy || model.host.isEmpty)
+                    Button(tr("发现设备", "Discover Devices")) { model.discover() }
                 }
                 .disabled(model.busy)
-                Text("让 Mac 和电子纸加入同一个局域网，或让 Mac 加入电子纸自己的 Wi‑Fi 接入点。")
+                Text(tr("让 Mac 和电子纸加入同一个局域网，或让 Mac 加入电子纸自己的 Wi‑Fi 接入点。", "Connect your Mac and Digital Paper to the same local network, or connect your Mac to the Digital Paper Wi-Fi hotspot."))
                     .font(.caption).foregroundStyle(.secondary)
 
                 ForEach(model.discoveredReaders) { reader in
@@ -188,7 +193,7 @@ struct NetworkSettings: View {
                             Text(reader.address).font(.caption.monospaced()).foregroundStyle(.secondary)
                         }
                         Spacer()
-                        Button("使用此地址") {
+                        Button(tr("使用此地址", "Use This Address")) {
                             model.address = reader.address
                             model.loadNetwork()
                         }
@@ -202,25 +207,25 @@ struct NetworkSettings: View {
                 }
             }
 
-            section("当前设备") {
+            section(tr("当前设备", "Current Device")) {
                 if let network = model.networkDetails {
-                    LabeledContent("地址", value: network.address)
-                    if let model = network.model { LabeledContent("型号", value: model) }
-                    if let version = network.firmware { LabeledContent("固件", value: version) }
-                    LabeledContent("手写笔电量", value: network.penBatteryLabel)
+                    LabeledContent(tr("地址", "Address"), value: network.address)
+                    if let model = network.model { LabeledContent(tr("型号", "Model"), value: model) }
+                    if let version = network.firmware { LabeledContent(tr("固件", "Firmware"), value: version) }
+                    LabeledContent(tr("手写笔电量", "Pen Battery"), value: network.penBatteryLabel)
                     if network.penBatteryLevel != nil {
-                        Text("电量可能是上次记录。可把笔尖靠近屏幕，再读取设备状态。")
+                        Text(tr("电量可能是上次记录。可把笔尖靠近屏幕，再读取设备状态。", "The battery level may be from a previous reading. Bring the pen tip close to the screen, then read the device status again."))
                             .font(.caption).foregroundStyle(.secondary)
                     }
-                    if let enabled = network.wifiEnabled { LabeledContent("Wi‑Fi", value: enabled ? "已开启" : "已关闭") }
-                    if let connected = network.connectedNetwork { LabeledContent("已连接", value: connected) }
+                    if let enabled = network.wifiEnabled { LabeledContent("Wi‑Fi", value: enabled ? tr("已开启", "On") : tr("已关闭", "Off")) }
+                    if let connected = network.connectedNetwork { LabeledContent(tr("已连接", "Connected"), value: connected) }
                 } else {
-                    Text("连接后可读取设备型号、当前网络和已保存的 Wi‑Fi。")
+                    Text(tr("连接后可读取设备型号、当前网络和已保存的 Wi‑Fi。", "Connect to read the device model, current network, and saved Wi-Fi networks."))
                         .font(.callout).foregroundStyle(.secondary)
                 }
                 HStack {
-                    Button("读取设备状态") { model.loadNetwork() }
-                    Button("连接并读取 PDF") {
+                    Button(tr("读取设备状态", "Read Device Status")) { model.loadNetwork() }
+                    Button(tr("连接并读取 PDF", "Connect and Load PDFs")) {
                         dismiss()
                         model.refresh()
                     }
@@ -233,69 +238,69 @@ struct NetworkSettings: View {
 
     private var wifiPage: some View {
         Group {
-            section("附近的 Wi‑Fi") {
+            section(tr("附近的 Wi‑Fi", "Nearby Wi-Fi")) {
                 HStack {
                     if let connected = model.networkDetails?.connectedNetwork {
-                        Label("已连接 \(connected)", systemImage: "wifi").foregroundStyle(.secondary)
+                        Label(tr("已连接 \(connected)", "Connected to \(connected)"), systemImage: "wifi").foregroundStyle(.secondary)
                     }
                     Spacer()
-                    Button("扫描附近 Wi‑Fi") { model.scanNetworks() }.disabled(model.busy)
+                    Button(tr("扫描附近 Wi‑Fi", "Scan for Wi-Fi")) { model.scanNetworks() }.disabled(model.busy)
                 }
                 if let networks = model.nearbyNetworks {
                     if networks.isEmpty {
-                        Text("电子纸没有找到可用的 Wi‑Fi。")
+                        Text(tr("电子纸没有找到可用的 Wi‑Fi。", "Digital Paper found no available Wi-Fi networks."))
                             .font(.callout).foregroundStyle(.secondary)
                     }
                     ForEach(networks) { network in
                         HStack {
                             accessPointLabel(network)
-                            Button("使用") { startProfile(for: network) }
+                            Button(tr("使用", "Use")) { startProfile(for: network) }
                                 .disabled(model.busy)
                         }
                     }
                 }
             }
 
-            section("添加 Wi‑Fi") {
+            section(tr("添加 Wi‑Fi", "Add Wi-Fi")) {
                 HStack {
                     if model.networkTrusted {
-                        Label("已保存设备身份", systemImage: "checkmark.shield")
+                        Label(tr("已保存设备身份", "Device Identity Saved"), systemImage: "checkmark.shield")
                             .foregroundStyle(.secondary)
                     } else {
-                        Text("首次写入 Wi‑Fi 前，用电子纸屏幕上的 PIN 验证设备身份。")
+                        Text(tr("首次写入 Wi‑Fi 前，用电子纸屏幕上的 PIN 验证设备身份。", "Before saving a Wi-Fi network for the first time, verify the device using the PIN shown on its screen."))
                             .font(.callout).foregroundStyle(.secondary)
                     }
                     Spacer()
-                    Button(model.networkTrusted ? "重新验证…" : "验证设备…") { model.verifyNetworkDevice() }
+                    Button(model.networkTrusted ? tr("重新验证…", "Verify Again…") : tr("验证设备…", "Verify Device…")) { model.verifyNetworkDevice() }
                         .disabled(model.busy || model.host.isEmpty)
                 }
 
-                DisclosureGroup("新建网络配置", isExpanded: $adding) {
+                DisclosureGroup(tr("新建网络配置", "New Network Profile"), isExpanded: $adding) {
                     profileFields.padding(.top, 10)
                 }
             }
 
-            section("已保存的 Wi‑Fi") {
+            section(tr("已保存的 Wi‑Fi", "Saved Wi-Fi Networks")) {
                 if let networks = model.networkDetails?.savedNetworks {
-                    if networks.isEmpty { Text("设备还没有保存 Wi‑Fi。") }
+                    if networks.isEmpty { Text(tr("设备还没有保存 Wi‑Fi。", "No Wi-Fi networks are saved on the device.")) }
                     ForEach(networks) { accessPointLabel($0) }
                 } else {
-                    Text("读取网络状态后显示。")
+                    Text(tr("读取网络状态后显示。", "Read the network status to see saved networks."))
                         .font(.callout).foregroundStyle(.secondary)
                 }
-                Button("刷新已保存网络") { model.loadNetwork() }.disabled(model.busy)
+                Button(tr("刷新已保存网络", "Refresh Saved Networks")) { model.loadNetwork() }.disabled(model.busy)
             }
         }
     }
 
     private var pinEntry: some View {
         HStack(spacing: 12) {
-            Text("输入电子纸屏幕上显示的 PIN。").font(.callout)
+            Text(tr("输入电子纸屏幕上显示的 PIN。", "Enter the PIN shown on the Digital Paper screen.")).font(.callout)
             Spacer()
-            SecureField("验证 PIN", text: $pin)
+            SecureField(tr("验证 PIN", "Verification PIN"), text: $pin)
                 .textFieldStyle(.roundedBorder)
                 .frame(width: 130)
-            Button("验证") { model.sendPIN(pin) }
+            Button(tr("验证", "Verify")) { model.sendPIN(pin) }
                 .keyboardShortcut(.defaultAction)
                 .buttonStyle(.borderedProminent)
                 .disabled(pin.isEmpty || !pin.utf8.allSatisfy { (48...57).contains($0) })
@@ -306,25 +311,25 @@ struct NetworkSettings: View {
 
     private var profileFields: some View {
         VStack(alignment: .leading, spacing: 10) {
-            TextField("Wi‑Fi 名称（SSID）", text: $ssid).textFieldStyle(.roundedBorder)
-            Picker("安全方式", selection: $security) {
+            TextField(tr("Wi‑Fi 名称（SSID）", "Wi-Fi Name (SSID)"), text: $ssid).textFieldStyle(.roundedBorder)
+            Picker(tr("安全方式", "Security"), selection: $security) {
                 ForEach(Security.allCases) { Text($0.label).tag($0) }
             }
             if security == .psk || security == .peap {
-                SecureField("Wi‑Fi 密码", text: $password).textFieldStyle(.roundedBorder)
+                SecureField(tr("Wi‑Fi 密码", "Wi-Fi Password"), text: $password).textFieldStyle(.roundedBorder)
             }
             if security.enterprise {
-                TextField("EAP 身份（用户名）", text: $identity).textFieldStyle(.roundedBorder)
-                TextField("匿名身份（可选）", text: $anonymousIdentity).textFieldStyle(.roundedBorder)
-                certificateField("CA 证书", file: caFile) { chooseCertificate(client: false) }
+                TextField(tr("EAP 身份（用户名）", "EAP Identity (Username)"), text: $identity).textFieldStyle(.roundedBorder)
+                TextField(tr("匿名身份（可选）", "Anonymous Identity (Optional)"), text: $anonymousIdentity).textFieldStyle(.roundedBorder)
+                certificateField(tr("CA 证书", "CA Certificate"), file: caFile) { chooseCertificate(client: false) }
                 if security == .tls {
-                    certificateField("客户端证书（PKCS#12）", file: clientFile) { chooseCertificate(client: true) }
-                    SecureField("客户端证书密码", text: $clientPassword).textFieldStyle(.roundedBorder)
+                    certificateField(tr("客户端证书（PKCS#12）", "Client Certificate (PKCS#12)"), file: clientFile) { chooseCertificate(client: true) }
+                    SecureField(tr("客户端证书密码", "Client Certificate Password"), text: $clientPassword).textFieldStyle(.roundedBorder)
                 }
-                Text("若网络只标注「EAP (AES)」，请向管理员确认 EAP 类型和证书。")
+                Text(tr("若网络只标注「EAP (AES)」，请向管理员确认 EAP 类型和证书。", "If the network is labeled only “EAP (AES)”, ask your administrator which EAP type and certificates to use."))
                     .font(.caption).foregroundStyle(.secondary)
             }
-            Button("写入电子纸…") { confirmWrite = true }
+            Button(tr("写入电子纸…", "Save to Digital Paper…")) { confirmWrite = true }
                 .buttonStyle(.borderedProminent)
                 .disabled(!profileReady)
         }
@@ -345,7 +350,7 @@ struct NetworkSettings: View {
         HStack {
             Text(network.name).lineLimit(1).truncationMode(.middle)
             Spacer()
-            Text(network.connected == true ? "已连接" : network.securityLabel)
+            Text(network.connected == true ? tr("已连接", "Connected") : network.securityLabel)
                 .font(.caption).foregroundStyle(.secondary)
         }
     }
@@ -355,13 +360,17 @@ struct NetworkSettings: View {
             Text(label)
             Spacer()
             if let file { Text(file.lastPathComponent).lineLimit(1).foregroundStyle(.secondary) }
-            Button("选择…", action: pick)
-                .accessibilityLabel("选择\(label)")
+            Button(tr("选择…", "Choose…"), action: pick)
+                .accessibilityLabel(tr("选择\(label)", "Choose \(label)"))
         }
     }
 
     private func chooseCertificate(client: Bool) {
         let panel = NSOpenPanel()
+        panel.title = client
+            ? tr("选择客户端证书", "Choose Client Certificate")
+            : tr("选择 CA 证书", "Choose CA Certificate")
+        panel.prompt = tr("选择", "Choose")
         panel.allowedContentTypes = (client ? ["p12", "pfx"] : ["pem", "cer", "crt"])
             .compactMap { UTType(filenameExtension: $0) }
         panel.canChooseDirectories = false

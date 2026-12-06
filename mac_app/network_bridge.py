@@ -10,7 +10,7 @@ import ifaddr
 from requests import RequestException
 from zeroconf import IPVersion, ServiceBrowser, ServiceStateChange, Zeroconf
 
-from export_notes import MissingCredentials, connect_device
+from export_notes import MissingCredentials, connect_device, tr
 
 
 DEVICE_SERVICES = ("_digitalpaper._tcp.local.", "_dp_fujitsu._tcp.local.", "_dp_readmoo._tcp.local.")
@@ -143,15 +143,24 @@ def network_status(device, send):
 def scan_networks(device, send):
     response = device._post_endpoint("/system/controls/wifi_accesspoints/scan")
     if response.status_code == 403:
-        raise ValueError("设备暂时无法扫描。请确认电子纸已打开 Wi‑Fi。")
+        raise ValueError(tr(
+            "设备暂时无法扫描。请确认电子纸已打开 Wi‑Fi。",
+            "The device cannot scan right now. Make sure Wi-Fi is enabled on the Digital Paper.",
+        ))
     if response.status_code in (404, 405):
-        raise ValueError("当前设备固件未提供附近 Wi‑Fi 扫描接口。")
+        raise ValueError(tr(
+            "当前设备固件未提供附近 Wi‑Fi 扫描接口。",
+            "The current firmware does not support scanning for nearby Wi-Fi networks.",
+        ))
     if response.status_code == 503:
-        raise ValueError("电子纸正在处理另一项操作，请稍后再扫描。")
+        raise ValueError(tr(
+            "电子纸正在处理另一项操作，请稍后再扫描。",
+            "The Digital Paper is busy with another operation. Try scanning again in a moment.",
+        ))
     response.raise_for_status()
     body = response.json()
     if not isinstance(body, dict) or not isinstance(body.get("aplist"), list):
-        raise ValueError("电子纸返回了无法识别的 Wi‑Fi 扫描结果。")
+        raise ValueError(tr("电子纸返回了无法识别的 Wi‑Fi 扫描结果。", "The Digital Paper returned unrecognized Wi-Fi scan results."))
 
     networks = {}
     for entry in body["aplist"]:
@@ -171,20 +180,29 @@ def diagnose(address, send):
             raise ValueError
         host, port = target.hostname, target.port or 8443
     except ValueError:
-        send("diagnostic", check="tcp", ok=False, message="请输入设备的 IP 地址或主机名。")
+        send("diagnostic", check="tcp", ok=False, message=tr(
+            "请输入设备的 IP 地址或主机名。",
+            "Enter the device IP address or hostname.",
+        ))
         return
 
     try:
         connection = socket.create_connection((host, port), timeout=3)
     except socket.gaierror:
-        send("diagnostic", check="tcp", ok=False, message="无法解析设备地址。请在电子纸上确认当前 IP。")
+        send("diagnostic", check="tcp", ok=False, message=tr(
+            "无法解析设备地址。请在电子纸上确认当前 IP。",
+            "Could not resolve the device address. Check the current IP on the Digital Paper.",
+        ))
         return
     except OSError:
         send("diagnostic", check="tcp", ok=False,
-             message=f"无法访问设备端口 {port}。请唤醒电子纸，并确认 Mac 和电子纸处于可互访的局域网。")
+             message=tr(
+                 f"无法访问设备端口 {port}。请唤醒电子纸，并确认 Mac 和电子纸处于可互访的局域网。",
+                 f"Device port {port} is unreachable. Wake the Digital Paper and make sure it and your Mac can reach each other over the local network.",
+             ))
         return
 
-    send("diagnostic", check="tcp", ok=True, message=f"设备端口 {port} 可以访问。")
+    send("diagnostic", check="tcp", ok=True, message=tr(f"设备端口 {port} 可以访问。", f"Device port {port} is reachable."))
     context = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
     # This read-only check reports whether the transport handshakes, not the peer identity.
     context.check_hostname = False
@@ -195,18 +213,33 @@ def diagnose(address, send):
                 version = secure.version()
         except OSError:
             send("diagnostic", check="tls", ok=False,
-                 message="电子纸的 HTTPS 握手失败。请核对设备地址及代理或 VPN 的局域网路由。")
+                 message=tr(
+                     "电子纸的 HTTPS 握手失败。请核对设备地址及代理或 VPN 的局域网路由。",
+                     "The HTTPS handshake with the Digital Paper failed. Check the device address and local network routing for any proxy or VPN.",
+                 ))
             return
 
-    send("diagnostic", check="tls", ok=True, message=f"HTTPS 握手成功（{version}）。")
+    send("diagnostic", check="tls", ok=True, message=tr(
+        f"HTTPS 握手成功（{version}）。",
+        f"HTTPS handshake succeeded ({version}).",
+    ))
 
     try:
         device = connect_device(address, timeout=(3, 4))
         if not device.ping():
             raise ValueError
     except MissingCredentials:
-        send("diagnostic", check="pairing", ok=False, message="本机缺少配对凭据。请用电子纸显示的 PIN 完成首次配对。")
+        send("diagnostic", check="pairing", ok=False, message=tr(
+            "本机缺少配对凭据。请用电子纸显示的 PIN 完成首次配对。",
+            "This Mac has no pairing credentials. Pair it using the PIN shown on the Digital Paper.",
+        ))
     except (RequestException, KeyError, OSError, ValueError):
-        send("diagnostic", check="pairing", ok=False, message="电子纸未通过配对验证。请核对当前连接的是已配对的设备。")
+        send("diagnostic", check="pairing", ok=False, message=tr(
+            "电子纸未通过配对验证。请核对当前连接的是已配对的设备。",
+            "Pairing verification failed. Make sure you are connecting to the paired Digital Paper.",
+        ))
     else:
-        send("diagnostic", check="pairing", ok=True, message="电子纸已通过配对验证。")
+        send("diagnostic", check="pairing", ok=True, message=tr(
+            "电子纸已通过配对验证。",
+            "The Digital Paper passed pairing verification.",
+        ))

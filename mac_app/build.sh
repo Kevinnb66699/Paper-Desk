@@ -38,11 +38,15 @@ site_packages=$("$runtime/bin/python3" -I -B -c 'import sysconfig; print(sysconf
 cp "$source_dir/Info.plist" "$contents/Info.plist"
 cp "$source_dir/device_bridge.py" "$source_dir/network_bridge.py" "$source_dir/wifi_profiles.py" \
     "$source_dir/PaperDesk.icns" "$project_dir/export_notes.py" "$resources/"
-plutil -lint "$contents/Info.plist" >/dev/null
+ditto "$source_dir/en.lproj" "$resources/en.lproj"
+ditto "$source_dir/zh-Hans.lproj" "$resources/zh-Hans.lproj"
+plutil -lint "$contents/Info.plist" "$resources/en.lproj/InfoPlist.strings" \
+    "$resources/zh-Hans.lproj/InfoPlist.strings" >/dev/null
 xcrun swiftc -parse-as-library -O \
     -target "$(uname -m)-apple-macos14.0" \
     -module-cache-path "$build_dir/swift-cache" \
     "$source_dir/PaperDesk.swift" "$source_dir/NetworkSettings.swift" "$source_dir/DeviceFolderPicker.swift" \
+    "$source_dir/Localization.swift" \
     -o "$contents/MacOS/PaperDesk"
 codesign --force --sign - "$staged_app"
 codesign --verify --strict "$staged_app"

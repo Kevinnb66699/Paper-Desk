@@ -119,7 +119,7 @@ final class PaperDeskModel: ObservableObject {
     }
     @Published private(set) var files: [PaperFile] = []
     @Published private(set) var operation: Operation?
-    @Published private(set) var status = "等待连接"
+    @Published private(set) var status = tr("等待连接", "Waiting for connection")
     @Published private(set) var problem: String?
     @Published private(set) var progress = 0
     @Published private(set) var total = 0
@@ -185,7 +185,7 @@ final class PaperDeskModel: ObservableObject {
         panel.canChooseDirectories = true
         panel.canChooseFiles = false
         panel.canCreateDirectories = true
-        panel.prompt = "选择文件夹"
+        panel.prompt = tr("选择文件夹", "Choose Folder")
         if FileManager.default.fileExists(atPath: destination.path) {
             panel.directoryURL = destination
         }
@@ -205,21 +205,21 @@ final class PaperDeskModel: ObservableObject {
 
     func takeScreenshot(completion: @escaping (Bool, String) -> Void) {
         guard !busy else {
-            completion(false, "Paper Desk 正在处理另一项操作。")
+            completion(false, tr("Paper Desk 正在处理另一项操作。", "Paper Desk is already running another operation."))
             return
         }
         let target = host.isEmpty ? connectedAddress : host
         guard let target, !target.isEmpty else {
-            problem = "请先在 Paper Desk 连接电子纸。"
+            problem = tr("请先在 Paper Desk 连接电子纸。", "Connect your Digital Paper in Paper Desk first.")
             completion(false, problem ?? "")
             return
         }
         pendingScreenshot = nil
         screenshotCompletion = completion
-        run(.screenshot, deviceAddress: target, status: "正在截取电子纸屏幕…")
+        run(.screenshot, deviceAddress: target, status: tr("正在截取电子纸屏幕…", "Capturing Digital Paper screen…"))
         if operation == nil {
             screenshotCompletion = nil
-            completion(false, problem ?? "无法启动截图。")
+            completion(false, problem ?? tr("无法启动截图。", "Could not start the screenshot."))
         }
     }
 
@@ -232,15 +232,15 @@ final class PaperDeskModel: ObservableObject {
         formatter.locale = Locale(identifier: "en_US_POSIX")
         formatter.dateFormat = "yyyy-MM-dd HH-mm-ss"
         let timestamp = formatter.string(from: .now)
-        panel.nameFieldStringValue = "电子纸截图-\(timestamp).png"
+        panel.nameFieldStringValue = tr("电子纸截图-\(timestamp).png", "Digital Paper Screenshot-\(timestamp).png")
         let save: (NSApplication.ModalResponse) -> Void = { [weak self] result in
             guard result == .OK, let url = panel.url else { return }
             do {
                 try latestScreenshot.write(to: url, options: .atomic)
                 self?.problem = nil
-                self?.status = "已保存截图 · \(url.lastPathComponent)"
+                self?.status = tr("已保存截图 · \(url.lastPathComponent)", "Screenshot saved · \(url.lastPathComponent)")
             } catch {
-                self?.problem = "无法保存截图。\(error.localizedDescription)"
+                self?.problem = tr("无法保存截图。\(error.localizedDescription)", "Could not save screenshot. \(error.localizedDescription)")
             }
         }
         if let window = NSApp.keyWindow {
@@ -257,7 +257,7 @@ final class PaperDeskModel: ObservableObject {
         folderAddress = nil
         loadedAddress = nil
         connectedAddress = nil
-        run(.list, arguments: ["--all"], status: "正在读取电子纸文件…")
+        run(.list, arguments: ["--all"], status: tr("正在读取电子纸文件…", "Reading Digital Paper files…"))
     }
 
     func loadFolders(force: Bool = false) {
@@ -270,21 +270,21 @@ final class PaperDeskModel: ObservableObject {
         problem = nil
         if foldersReady && !force { return }
         folderAddress = nil
-        run(.folders, deviceAddress: connectedAddress, status: "正在读取电子纸文件夹…")
+        run(.folders, deviceAddress: connectedAddress, status: tr("正在读取电子纸文件夹…", "Reading Digital Paper folders…"))
     }
 
     func createFolder(name: String, parent: String) {
         let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard foldersReady, !busy, !name.isEmpty, deviceFolders.contains(parent), let folderAddress else { return }
         run(.createFolder, arguments: ["--parent=\(parent)", "--name=\(name)"],
-            deviceAddress: folderAddress, status: "正在创建电子纸文件夹…")
+            deviceAddress: folderAddress, status: tr("正在创建电子纸文件夹…", "Creating folder on Digital Paper…"))
     }
 
     func deleteFolder(_ path: String) {
         guard foldersReady, !busy, path.hasPrefix("Document/"), deviceFolders.contains(path),
               let folderAddress else { return }
         run(.deleteFolder, arguments: ["--path=\(path)"], deviceAddress: folderAddress,
-            status: "正在删除电子纸文件夹…")
+            status: tr("正在删除电子纸文件夹…", "Deleting folder from Digital Paper…"))
     }
 
     func deleteFile(_ file: PaperFile) {
@@ -292,7 +292,7 @@ final class PaperDeskModel: ObservableObject {
               files.contains(where: { $0.path == file.path && $0.documentID == documentID }) else { return }
         deletedFile = nil
         run(.deleteFile, arguments: ["--path=\(file.path)", "--id=\(documentID)"],
-            deviceAddress: connectedAddress, status: "正在删除并核对电子纸文件…")
+            deviceAddress: connectedAddress, status: tr("正在删除并核对电子纸文件…", "Deleting file from Digital Paper and verifying…"))
     }
 
     func renameFile(_ file: PaperFile, to name: String) {
@@ -300,11 +300,11 @@ final class PaperDeskModel: ObservableObject {
               files.contains(where: { $0.path == file.path && $0.documentID == documentID }) else { return }
         renamedFile = nil
         guard !name.contains("\0") else {
-            problem = "文件名不能包含控制字符。"
+            problem = tr("文件名不能包含控制字符。", "File names cannot contain control characters.")
             return
         }
         run(.renameFile, arguments: ["--path=\(file.path)", "--id=\(documentID)", "--name=\(name)"],
-            deviceAddress: connectedAddress, status: "正在重命名并核对电子纸文件…")
+            deviceAddress: connectedAddress, status: tr("正在重命名并核对电子纸文件…", "Renaming file on Digital Paper and verifying…"))
     }
 
     func convertToNote(_ file: PaperFile) {
@@ -313,7 +313,7 @@ final class PaperDeskModel: ObservableObject {
         convertedNote = nil
         conversionNeedsVerification = false
         run(.convertNote, arguments: ["--path=\(file.path)", "--id=\(documentID)"],
-            deviceAddress: connectedAddress, status: "正在转换并核对原生笔记…")
+            deviceAddress: connectedAddress, status: tr("正在转换并核对原生笔记…", "Converting to a native note and verifying…"))
     }
 
     func moveFiles(_ selected: [PaperFile], to folder: String) {
@@ -326,7 +326,7 @@ final class PaperDeskModel: ObservableObject {
         }
         guard items.count == selected.count, Set(items.map(\.path)).count == items.count,
               var request = try? JSONEncoder().encode(items) else {
-            problem = "所选文件已变更。请刷新列表后重新选择。"
+            problem = tr("所选文件已变更。请刷新列表后重新选择。", "The selected files have changed. Refresh the list and select them again.")
             return
         }
         request.append(0x0A)
@@ -335,7 +335,7 @@ final class PaperDeskModel: ObservableObject {
         total = items.count
         progress = 0
         run(.moveFiles, arguments: ["--parent=\(folder)"], request: request,
-            deviceAddress: folderAddress, status: "正在移动并核对 PDF · 0 / \(total)")
+            deviceAddress: folderAddress, status: tr("正在移动并核对 PDF · 0 / \(total)", "Moving and verifying PDFs · 0 / \(total)"))
     }
 
     func uploadPDFs(_ files: [URL], to folder: String) {
@@ -348,12 +348,12 @@ final class PaperDeskModel: ObservableObject {
         uploadResults = []
         uploadNeedsVerification = false
         run(.upload, arguments: ["--parent=\(folder)"], request: request,
-            deviceAddress: folderAddress, status: "正在上传并核对 PDF · 0 / \(total)")
+            deviceAddress: folderAddress, status: tr("正在上传并核对 PDF · 0 / \(total)", "Uploading and verifying PDFs · 0 / \(total)"))
     }
 
     func verifyFileTransferDevice() {
         guard ready, !busy, let connectedAddress else { return }
-        run(.trust, deviceAddress: connectedAddress, status: "正在向电子纸请求验证 PIN…")
+        run(.trust, deviceAddress: connectedAddress, status: tr("正在向电子纸请求验证 PIN…", "Requesting a verification PIN from Digital Paper…"))
     }
 
     func clearConnectionMessage() {
@@ -363,56 +363,56 @@ final class PaperDeskModel: ObservableObject {
 
     func pair() {
         guard !busy, !host.isEmpty else { return }
-        run(.pair, status: "正在向电子纸请求配对 PIN…")
+        run(.pair, status: tr("正在向电子纸请求配对 PIN…", "Requesting a pairing PIN from Digital Paper…"))
     }
 
     func discover() {
         guard !busy else { return }
         discoveredReaders = []
-        run(.discover, status: "正在查找局域网中的电子纸…")
+        run(.discover, status: tr("正在查找局域网中的电子纸…", "Looking for Digital Paper on the local network…"))
     }
 
     func diagnoseConnection() {
         guard !busy, !host.isEmpty else { return }
         connectionChecks = []
         networkDetails = nil
-        run(.diagnose, status: "正在检测连接…")
+        run(.diagnose, status: tr("正在检测连接…", "Checking connection…"))
     }
 
     func loadNetwork() {
         guard !busy else { return }
-        run(.network, status: "正在读取电子纸的网络设置…")
+        run(.network, status: tr("正在读取电子纸的网络设置…", "Reading Digital Paper network settings…"))
     }
 
     func scanNetworks() {
         guard !busy else { return }
         nearbyNetworks = nil
-        run(.scan, status: "电子纸正在扫描附近的 Wi‑Fi…")
+        run(.scan, status: tr("电子纸正在扫描附近的 Wi‑Fi…", "Digital Paper is scanning for nearby Wi-Fi networks…"))
     }
 
     func readClock() {
         guard !busy else { return }
         clock = nil
-        run(.clock, status: "正在读取电子纸时间…")
+        run(.clock, status: tr("正在读取电子纸时间…", "Reading Digital Paper time…"))
     }
 
     func setClock(_ date: Date? = nil) {
         guard !busy else { return }
         let arguments = date.map { ["--at", ISO8601DateFormatter().string(from: $0)] } ?? []
         clock = nil
-        run(.setClock, arguments: arguments, status: "正在设置电子纸时间…")
+        run(.setClock, arguments: arguments, status: tr("正在设置电子纸时间…", "Setting Digital Paper time…"))
     }
 
     func verifyNetworkDevice() {
         guard !busy, !host.isEmpty else { return }
-        run(.trust, status: "正在向电子纸请求验证 PIN…")
+        run(.trust, status: tr("正在向电子纸请求验证 PIN…", "Requesting a verification PIN from Digital Paper…"))
     }
 
     func applyWiFi(_ profile: PaperWiFiProfile) {
         guard !busy, !host.isEmpty, networkTrusted,
               var request = try? JSONEncoder().encode(profile) else { return }
         request.append(0x0A)
-        run(.wifiProfile, request: request, status: "正在向电子纸写入 Wi‑Fi…")
+        run(.wifiProfile, request: request, status: tr("正在向电子纸写入 Wi‑Fi…", "Saving Wi-Fi settings to Digital Paper…"))
     }
 
     func export(_ documents: [PaperFile], overwrite: Bool) {
@@ -426,19 +426,19 @@ final class PaperDeskModel: ObservableObject {
         failed = 0
         var arguments = ["--output", destination.path]
         if overwrite { arguments.append("--overwrite") }
-        run(.export, arguments: arguments, request: request, status: "正在准备导出…")
+        run(.export, arguments: arguments, request: request, status: tr("正在准备导出…", "Preparing export…"))
     }
 
     func sendPIN(_ value: String) {
         guard let input, operation == .pair || operation == .trust else { return }
         showPIN = false
-        status = "正在验证 PIN…"
+        status = tr("正在验证 PIN…", "Verifying PIN…")
         do {
             try input.write(contentsOf: Data((value + "\n").utf8))
             try input.close()
             self.input = nil
         } catch {
-            problem = "无法提交 PIN。请重试配对。"
+            problem = tr("无法提交 PIN。请重试配对。", "Could not submit the PIN. Try pairing again.")
             if let process, process.isRunning { process.terminate() }
         }
     }
@@ -447,7 +447,7 @@ final class PaperDeskModel: ObservableObject {
         guard canCancel, let process, process.isRunning else { return }
         stopping = true
         showPIN = false
-        status = "正在停止…"
+        status = tr("正在停止…", "Stopping…")
         process.terminate()
     }
 
@@ -457,7 +457,7 @@ final class PaperDeskModel: ObservableObject {
         stopping = false
         completed = false
         guard let resources = Bundle.main.resourceURL else {
-            problem = "找不到 App 的运行组件。请重新构建 Paper Desk。"
+            problem = tr("找不到 App 的运行组件。请重新构建 Paper Desk。", "App runtime components could not be found. Rebuild Paper Desk.")
             return
         }
 
@@ -468,6 +468,9 @@ final class PaperDeskModel: ObservableObject {
         worker.executableURL = resources.appendingPathComponent("Runtime/bin/python3")
         worker.arguments = ["-E", "-s", "-B", "-u", resources.appendingPathComponent("device_bridge.py").path, action.rawValue]
             + (target.isEmpty ? [] : ["--addr", target]) + arguments
+        var environment = ProcessInfo.processInfo.environment
+        environment["PAPER_DESK_LANGUAGE"] = AppLanguage.code
+        worker.environment = environment
         worker.standardOutput = output
         worker.standardError = output
         worker.standardInput = input
@@ -475,7 +478,7 @@ final class PaperDeskModel: ObservableObject {
         do {
             try worker.run()
         } catch {
-            problem = "无法启动设备组件。\(error.localizedDescription)"
+            problem = tr("无法启动设备组件。\(error.localizedDescription)", "Could not start the device component. \(error.localizedDescription)")
             return
         }
         process = worker
@@ -503,7 +506,7 @@ final class PaperDeskModel: ObservableObject {
                 if count == 0 { break }
                 if count < 0 {
                     if errno == EINTR { continue }
-                    diagnostic = "无法读取电子纸操作结果。"
+                    diagnostic = tr("无法读取电子纸操作结果。", "Could not read the result from Digital Paper.")
                     worker.terminate()
                     break
                 }
@@ -570,7 +573,7 @@ final class PaperDeskModel: ObservableObject {
             pendingMoves.removeValue(forKey: source)
             moveResults.append(PaperMoveResult(source: source, status: outcome, file: moved, message: event.message))
             progress += 1
-            status = "正在移动并核对 PDF · \(progress) / \(total)"
+            status = tr("正在移动并核对 PDF · \(progress) / \(total)", "Moving and verifying PDFs · \(progress) / \(total)")
         case "upload-file":
             guard operation == .upload, let name = event.name, let value = event.status,
                   let outcome = PaperUploadResult.Status(rawValue: value) else { return }
@@ -579,7 +582,7 @@ final class PaperDeskModel: ObservableObject {
             uploadResults.append(PaperUploadResult(id: progress, name: name, status: outcome,
                 file: file, message: event.message))
             progress += 1
-            status = "正在上传并核对 PDF · \(progress) / \(total)"
+            status = tr("正在上传并核对 PDF · \(progress) / \(total)", "Uploading and verifying PDFs · \(progress) / \(total)")
         case "device":
             if let address = event.address, !discoveredReaders.contains(where: { $0.address == address }) {
                 discoveredReaders.append(DiscoveredReader(address: address, name: event.name ?? "Digital Paper"))
@@ -604,7 +607,7 @@ final class PaperDeskModel: ObservableObject {
             )
         case "pin":
             if !stopping {
-                status = "等待输入电子纸 PIN…"
+                status = tr("等待输入电子纸 PIN…", "Waiting for the Digital Paper PIN…")
                 showPIN = true
             }
         case "file":
@@ -615,9 +618,9 @@ final class PaperDeskModel: ObservableObject {
             default:
                 failed += 1
                 let name = event.path?.split(separator: "/").last.map(String.init) ?? "PDF"
-                problem = "\(name) 导出失败。\(event.message ?? "")"
+                problem = tr("\(name) 导出失败。\(event.message ?? "")", "Could not export \(name). \(event.message ?? "")")
             }
-            status = "正在导出 · \(progress) / \(total)"
+            status = tr("正在导出 · \(progress) / \(total)", "Exporting · \(progress) / \(total)")
         case "error":
             problem = event.message
             if operation == .upload && event.code == "deviceVerificationRequired" {
@@ -627,7 +630,7 @@ final class PaperDeskModel: ObservableObject {
                 conversionNeedsVerification = true
             }
             if operation == .screenshot && event.code == "deviceVerificationRequired" {
-                problem = "请在「网络设置 → 电子纸 Wi‑Fi」验证设备身份后重试。"
+                problem = tr("请在「网络设置 → 电子纸 Wi‑Fi」验证设备身份后重试。", "Verify your device in Network Settings → Device Wi-Fi, then try again.")
             }
         case "done": completed = true
         default: break
@@ -651,7 +654,7 @@ final class PaperDeskModel: ObservableObject {
             && (action != .moveFiles || pendingMoves.isEmpty)
             && (action != .upload || uploadResults.count == total)
         if !succeeded, !stopping, problem == nil {
-            problem = diagnostic.isEmpty ? "设备操作中断，请检查连接后重试。" : diagnostic
+            problem = diagnostic.isEmpty ? tr("设备操作中断，请检查连接后重试。", "The device operation was interrupted. Check the connection and try again.") : diagnostic
         }
 
         switch action {
@@ -661,19 +664,19 @@ final class PaperDeskModel: ObservableObject {
             if succeeded {
                 files.sort { $0.path.localizedStandardCompare($1.path) == .orderedAscending }
                 loadedAddress = address
-                status = "已连接 · \(files.count) 份 PDF"
+                status = tr("已连接 · \(files.count) 份 PDF", "Connected · \(files.count) PDF\(files.count == 1 ? "" : "s")")
             } else {
                 files = []
                 deviceFolders = []
                 folderAddress = nil
-                status = stopping ? "已停止读取" : "连接失败"
+                status = stopping ? tr("已停止读取", "Reading stopped") : tr("连接失败", "Connection failed")
             }
         case .pair:
-            status = succeeded ? "配对成功" : (stopping ? "已停止配对" : "配对失败")
+            status = succeeded ? tr("配对成功", "Paired successfully") : (stopping ? tr("已停止配对", "Pairing stopped") : tr("配对失败", "Pairing failed"))
             if succeeded { refresh() }
         case .export:
-            let summary = "已保存 \(saved) 份 · 跳过 \(skipped) 份 · 失败 \(failed) 份"
-            status = stopping ? "已停止 · \(summary)" : summary
+            let summary = tr("已保存 \(saved) 份 · 跳过 \(skipped) 份 · 失败 \(failed) 份", "Saved \(saved) · Skipped \(skipped) · Failed \(failed)")
+            status = stopping ? tr("已停止 · \(summary)", "Stopped · \(summary)") : summary
         case .upload:
             let confirmed = uploadResults.compactMap(\.file)
             if !confirmed.isEmpty {
@@ -683,46 +686,46 @@ final class PaperDeskModel: ObservableObject {
                 files.sort { $0.path.localizedStandardCompare($1.path) == .orderedAscending }
             }
             if uploadResults.isEmpty {
-                status = "上传 PDF 未确认"
+                status = tr("上传 PDF 未确认", "PDF upload could not be confirmed")
             } else {
                 let skipped = uploadResults.filter { $0.status == .skipped }.count
                 let failed = uploadResults.filter { $0.status == .failed }.count
-                status = "已上传 \(confirmed.count) 份 · 跳过 \(skipped) 份 · 失败 \(failed) 份"
+                status = tr("已上传 \(confirmed.count) 份 · 跳过 \(skipped) 份 · 失败 \(failed) 份", "Uploaded \(confirmed.count) · Skipped \(skipped) · Failed \(failed)")
                 if !succeeded && uploadResults.count < total {
-                    status += " · 未确认 \(total - uploadResults.count) 份"
+                    status += tr(" · 未确认 \(total - uploadResults.count) 份", " · Unconfirmed \(total - uploadResults.count)")
                 }
             }
         case .discover:
-            status = stopping ? "已停止查找" : (succeeded ? "找到 \(discoveredReaders.count) 台电子纸" : "查找设备失败")
+            status = stopping ? tr("已停止查找", "Discovery stopped") : (succeeded ? tr("找到 \(discoveredReaders.count) 台电子纸", "Found \(discoveredReaders.count) Digital Paper device\(discoveredReaders.count == 1 ? "" : "s")") : tr("查找设备失败", "Device discovery failed"))
         case .diagnose:
             if stopping {
-                status = "已停止检测"
+                status = tr("已停止检测", "Connection check stopped")
             } else if succeeded && !connectionChecks.isEmpty && connectionChecks.allSatisfy(\.ok) {
                 problem = nil
-                status = "连接检测通过"
+                status = tr("连接检测通过", "Connection check passed")
                 loadNetwork()
             } else {
-                status = "请检查连接检测结果"
+                status = tr("请检查连接检测结果", "Review the connection check results")
             }
         case .network:
-            status = stopping ? "已停止读取" : (succeeded ? "已读取设备网络" : "读取网络设置失败")
+            status = stopping ? tr("已停止读取", "Reading stopped") : (succeeded ? tr("已读取设备网络", "Device network settings loaded") : tr("读取网络设置失败", "Could not read network settings"))
         case .scan:
-            status = stopping ? "已停止扫描" : (succeeded ? "找到 \(nearbyNetworks?.count ?? 0) 个 Wi‑Fi" : "Wi‑Fi 扫描失败")
+            status = stopping ? tr("已停止扫描", "Scan stopped") : (succeeded ? tr("找到 \(nearbyNetworks?.count ?? 0) 个 Wi‑Fi", "Wi-Fi networks found: \(nearbyNetworks?.count ?? 0)") : tr("Wi‑Fi 扫描失败", "Wi-Fi scan failed"))
         case .clock:
-            if stopping { status = "已停止读取" }
-            else if succeeded && clock?.instant != nil { status = "已读取电子纸时间" }
-            else { status = "无法读取电子纸时间" }
+            if stopping { status = tr("已停止读取", "Reading stopped") }
+            else if succeeded && clock?.instant != nil { status = tr("已读取电子纸时间", "Digital Paper time loaded") }
+            else { status = tr("无法读取电子纸时间", "Could not read Digital Paper time") }
         case .setClock:
-            if succeeded && clock?.verified == true { status = "已设置并核对电子纸时间" }
-            else if succeeded { status = "电子纸已接受设置，读回校验未通过" }
-            else { status = "电子纸时间设置未确认" }
+            if succeeded && clock?.verified == true { status = tr("已设置并核对电子纸时间", "Digital Paper time set and verified") }
+            else if succeeded { status = tr("电子纸已接受设置，读回校验未通过", "Digital Paper accepted the settings, but verification failed") }
+            else { status = tr("电子纸时间设置未确认", "Digital Paper time setting could not be confirmed") }
         case .trust:
             if succeeded {
                 networkTrusted = true
                 uploadNeedsVerification = false
                 conversionNeedsVerification = false
             }
-            status = stopping ? "已停止验证" : (succeeded ? "设备身份已验证" : "设备验证失败")
+            status = stopping ? tr("已停止验证", "Verification stopped") : (succeeded ? tr("设备身份已验证", "Device identity verified") : tr("设备验证失败", "Device verification failed"))
         case .wifiProfile:
             loadedAddress = nil
             connectedAddress = nil
@@ -731,55 +734,55 @@ final class PaperDeskModel: ObservableObject {
             folderAddress = nil
             networkDetails = nil
             nearbyNetworks = nil
-            status = succeeded ? "电子纸已接受 Wi‑Fi 配置。换网后请使用新 IP 连接。" : "写入 Wi‑Fi 未确认"
+            status = succeeded ? tr("电子纸已接受 Wi‑Fi 配置。换网后请使用新 IP 连接。", "Digital Paper accepted the Wi-Fi settings. Connect using the new IP address after switching networks.") : tr("写入 Wi‑Fi 未确认", "Wi-Fi settings could not be confirmed")
         case .folders:
             if !succeeded {
                 deviceFolders = []
                 folderAddress = nil
             }
-            status = stopping ? "已停止读取文件夹" : (succeeded ? "已读取 \(deviceFolders.count) 个文件夹" : "读取文件夹失败")
+            status = stopping ? tr("已停止读取文件夹", "Folder listing stopped") : (succeeded ? tr("已读取 \(deviceFolders.count) 个文件夹", "Loaded \(deviceFolders.count) folder\(deviceFolders.count == 1 ? "" : "s")") : tr("读取文件夹失败", "Could not read folders"))
         case .createFolder:
             if succeeded, let path = createdFolder, !deviceFolders.contains(path) {
                 deviceFolders.append(path)
                 deviceFolders.sort { $0.localizedStandardCompare($1) == .orderedAscending }
             }
             if !succeeded { createdFolder = nil }
-            status = succeeded ? "已创建设备文件夹" : "创建文件夹未确认"
+            status = succeeded ? tr("已创建设备文件夹", "Folder created on device") : tr("创建文件夹未确认", "Folder creation could not be confirmed")
         case .deleteFolder:
             if succeeded, let path = deletedFolder {
                 files.removeAll { $0.path.hasPrefix(path + "/") }
                 deviceFolders.removeAll { $0 == path || $0.hasPrefix(path + "/") }
-                status = "已删除设备文件夹"
+                status = tr("已删除设备文件夹", "Folder deleted from device")
             } else {
                 deletedFolder = nil
-                status = "删除文件夹未确认"
+                status = tr("删除文件夹未确认", "Folder deletion could not be confirmed")
             }
         case .deleteFile:
             if succeeded, let path = deletedFile {
                 files.removeAll { $0.path == path }
-                status = "已删除设备文件"
+                status = tr("已删除设备文件", "File deleted from device")
             } else {
-                status = "删除文件未确认"
+                status = tr("删除文件未确认", "File deletion could not be confirmed")
             }
         case .renameFile:
             if succeeded, let rename = renamedFile {
                 files.removeAll { $0.path == rename.previousPath || $0.path == rename.file.path }
                 files.append(rename.file)
                 files.sort { $0.path.localizedStandardCompare($1.path) == .orderedAscending }
-                status = "已重命名设备文件"
+                status = tr("已重命名设备文件", "File renamed on device")
             } else {
                 renamedFile = nil
-                status = "重命名未确认"
+                status = tr("重命名未确认", "Rename could not be confirmed")
             }
         case .convertNote:
             if succeeded, let note = convertedNote {
                 files.removeAll { $0.path == note.path }
                 files.append(note)
                 files.sort { $0.path.localizedStandardCompare($1.path) == .orderedAscending }
-                status = "已核对原生笔记类型"
+                status = tr("已核对原生笔记类型", "Native note type verified")
             } else {
                 convertedNote = nil
-                status = "笔记转换未确认"
+                status = tr("笔记转换未确认", "Note conversion could not be confirmed")
             }
         case .moveFiles:
             let confirmed = moveResults.compactMap(\.file)
@@ -791,11 +794,11 @@ final class PaperDeskModel: ObservableObject {
             }
             let skipped = moveResults.count { $0.status == .skipped }
             let failed = moveResults.count { $0.status == .failed }
-            status = "已移动 \(confirmed.count) 份 · 跳过 \(skipped) 份 · 失败 \(failed) 份"
+            status = tr("已移动 \(confirmed.count) 份 · 跳过 \(skipped) 份 · 失败 \(failed) 份", "Moved \(confirmed.count) · Skipped \(skipped) · Failed \(failed)")
             if !pendingMoves.isEmpty {
-                status += " · 未确认 \(pendingMoves.count) 份"
+                status += tr(" · 未确认 \(pendingMoves.count) 份", " · Unconfirmed \(pendingMoves.count)")
                 moveResults += pendingMoves.keys.sorted().map {
-                    PaperMoveResult(source: $0, status: .unconfirmed, file: nil, message: "请刷新设备列表核对所在目录。")
+                    PaperMoveResult(source: $0, status: .unconfirmed, file: nil, message: tr("请刷新设备列表核对所在目录。", "Refresh the device list to check the file location."))
                 }
                 pendingMoves = [:]
             }
@@ -808,13 +811,13 @@ final class PaperDeskModel: ObservableObject {
         screenshotCompletion = nil
         pendingScreenshot = nil
         guard succeeded, !stopping else {
-            status = stopping ? "已停止截图" : "截图失败"
+            status = stopping ? tr("已停止截图", "Screenshot capture stopped") : tr("截图失败", "Screenshot failed")
             completion?(false, problem ?? status)
             return
         }
         guard let image, let png = screenshotPNG(image) else {
-            status = "截图失败"
-            problem = "电子纸返回的截图无法打开。"
+            status = tr("截图失败", "Screenshot failed")
+            problem = tr("电子纸返回的截图无法打开。", "Could not open the screenshot returned by Digital Paper.")
             completion?(false, problem ?? status)
             return
         }
@@ -822,11 +825,11 @@ final class PaperDeskModel: ObservableObject {
         let pasteboard = NSPasteboard.general
         pasteboard.clearContents()
         if pasteboard.setData(png, forType: .png) {
-            status = "电子纸截图已复制"
+            status = tr("电子纸截图已复制", "Digital Paper screenshot copied")
             completion?(true, status)
         } else {
-            status = "截图已取得，可通过「截图」菜单另存。"
-            problem = "无法写入剪贴板。"
+            status = tr("截图已取得，可通过「截图」菜单另存。", "Screenshot captured. Use the Screenshot menu to save it.")
+            problem = tr("无法写入剪贴板。", "Could not write to the clipboard.")
             completion?(false, problem ?? status)
         }
     }
@@ -932,12 +935,12 @@ struct PaperDeskView: View {
         .sheet(isPresented: $showClockSettings) { ClockSettings(model: model) }
         .sheet(isPresented: $showNewFolder) { NewFolderSheet(model: model, initialParent: currentFolder) }
         .sheet(isPresented: $showDeleteFolder) { DeleteFolderSheet(model: model) }
-        .alert("永久删除文件？", isPresented: $confirmingFileDeletion, presenting: fileToDelete) { file in
-            Button("取消", role: .cancel) {}
+        .alert(tr("永久删除文件？", "Permanently delete file?"), isPresented: $confirmingFileDeletion, presenting: fileToDelete) { file in
+            Button(tr("取消", "Cancel"), role: .cancel) {}
                 .keyboardShortcut(.defaultAction)
-            Button("永久删除", role: .destructive) { model.deleteFile(file) }
+            Button(tr("永久删除", "Delete Permanently"), role: .destructive) { model.deleteFile(file) }
         } message: { file in
-            Text("\(file.path)\n\n此文件将从电子纸永久删除，无法撤销。")
+            Text(tr("\(file.path)\n\n此文件将从电子纸永久删除，无法撤销。", "\(file.path)\n\nThis file will be permanently deleted from Digital Paper. This action cannot be undone."))
         }
         .sheet(item: $fileToRename) { file in RenameFileSheet(model: model, file: file) }
         .sheet(item: $fileToConvert) { file in ConvertNoteSheet(model: model, file: file) }
@@ -988,7 +991,7 @@ struct PaperDeskView: View {
         panel.canChooseFiles = true
         panel.canChooseDirectories = false
         panel.allowsMultipleSelection = true
-        panel.prompt = "选择"
+        panel.prompt = tr("选择", "Select")
         let selectPDFs: (NSApplication.ModalResponse) -> Void = { result in
             guard result == .OK, !panel.urls.isEmpty, model.ready, !model.busy else { return }
             let target = currentFolder
@@ -1017,13 +1020,13 @@ struct PaperDeskView: View {
             }
 
             VStack(alignment: .leading, spacing: 8) {
-                DisclosureGroup("设备连接", isExpanded: $showConnectionDetails) {
+                DisclosureGroup(tr("设备连接", "Device Connection"), isExpanded: $showConnectionDetails) {
                     VStack(alignment: .leading, spacing: 8) {
-                        TextField("IP 地址，留空可自动发现", text: $model.address)
+                        TextField(tr("IP 地址，留空可自动发现", "IP address (blank to auto-discover)"), text: $model.address)
                             .textFieldStyle(.roundedBorder)
-                            .accessibilityLabel("设备 IP 地址")
+                            .accessibilityLabel(tr("设备 IP 地址", "Device IP Address"))
                             .onSubmit { model.refresh() }
-                        Button("首次配对") { model.pair() }
+                        Button(tr("首次配对", "Pair Device")) { model.pair() }
                             .disabled(model.host.isEmpty)
                     }
                     .padding(.top, 6)
@@ -1032,7 +1035,7 @@ struct PaperDeskView: View {
                     selection = []
                     model.refresh()
                 } label: {
-                    Label(model.ready ? "刷新列表" : "连接电子纸", systemImage: "arrow.clockwise")
+                    Label(model.ready ? tr("刷新列表", "Refresh") : tr("连接电子纸", "Connect to Digital Paper"), systemImage: "arrow.clockwise")
                         .frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.borderedProminent)
@@ -1042,12 +1045,12 @@ struct PaperDeskView: View {
             if model.ready {
                 Divider()
                 HStack(spacing: 6) {
-                    locationButton("笔记", icon: "doc.text", target: .notes)
-                    locationButton("全部 PDF", icon: "doc.on.doc", target: .all)
+                    locationButton(tr("笔记", "Notes"), icon: "doc.text", target: .notes)
+                    locationButton(tr("全部 PDF", "All PDFs"), icon: "doc.on.doc", target: .all)
                 }
                 .disabled(model.busy)
-                Text("设备文件夹").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
-                DeviceFolderList(title: "设备文件夹", paths: model.deviceFolders, selection: browserFolder)
+                Text(tr("设备文件夹", "Device Folders")).font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                DeviceFolderList(title: tr("设备文件夹", "Device Folders"), paths: model.deviceFolders, selection: browserFolder)
                     .scrollContentBackground(.hidden)
                     .frame(minHeight: 72)
                     .disabled(model.busy)
@@ -1056,7 +1059,7 @@ struct PaperDeskView: View {
             }
 
             Divider()
-            DisclosureGroup("导出位置", isExpanded: $showExportSettings) {
+            DisclosureGroup(tr("导出位置", "Export Location"), isExpanded: $showExportSettings) {
                 VStack(alignment: .leading, spacing: 8) {
                     Label {
                         Text(model.destination.path(percentEncoded: false))
@@ -1068,17 +1071,17 @@ struct PaperDeskView: View {
                     .font(.caption).foregroundStyle(.secondary)
                     .help(model.destination.path)
                     HStack(spacing: 6) {
-                        Button("选择文件夹…") { model.chooseDestination() }
+                        Button(tr("选择文件夹…", "Choose Folder…")) { model.chooseDestination() }
                         Button {
                             model.showDestination()
                         } label: {
                             Image(systemName: "arrow.up.right.square")
                         }
-                        .help("在访达打开")
-                        .accessibilityLabel("在访达打开导出位置")
+                        .help(tr("在访达打开", "Open in Finder"))
+                        .accessibilityLabel(tr("在访达打开导出位置", "Open Export Location in Finder"))
                         .disabled(!FileManager.default.fileExists(atPath: model.destination.path))
                     }
-                    Toggle("覆盖本地同名 PDF", isOn: $overwrite).font(.caption)
+                    Toggle(tr("覆盖本地同名 PDF", "Replace local PDFs with the same name"), isOn: $overwrite).font(.caption)
                 }
                 .padding(.top, 6)
             }
@@ -1086,17 +1089,17 @@ struct PaperDeskView: View {
 
             HStack(spacing: 6) {
                 Button { showClockSettings = true } label: {
-                    Label("系统时间…", systemImage: "clock")
+                    Label(tr("系统时间…", "System Time…"), systemImage: "clock")
                 }
                 Button { showNetworkSettings = true } label: {
-                    Label("网络设置…", systemImage: "wifi")
+                    Label(tr("网络设置…", "Network Settings…"), systemImage: "wifi")
                 }
             }
             .disabled(model.busy)
         }
         .controlSize(.regular)
         .padding(22)
-        .frame(width: 255)
+        .frame(width: AppLanguage.code == "zh-Hans" ? 255 : 295)
         .frame(maxHeight: .infinity, alignment: .topLeading)
         .background(sidebarColor)
     }
@@ -1123,7 +1126,7 @@ struct PaperDeskView: View {
             VStack(alignment: .leading, spacing: 10) {
                 HStack(spacing: 14) {
                     VStack(alignment: .leading, spacing: 3) {
-                        Text(location == .notes ? "笔记" : location == .all ? "全部 PDF" : "设备文件")
+                        Text(location == .notes ? tr("笔记", "Notes") : location == .all ? tr("全部 PDF", "All PDFs") : tr("设备文件", "Device Files"))
                             .font(.system(size: 24, weight: .semibold))
                         if let path = location.path {
                             Text(path.replacingOccurrences(of: "/", with: " / "))
@@ -1133,23 +1136,23 @@ struct PaperDeskView: View {
                         }
                     }
                     Spacer()
-                    TextField("搜索文件", text: $query)
+                    TextField(tr("搜索文件", "Search Files"), text: $query)
                         .textFieldStyle(.roundedBorder)
                         .frame(minWidth: 100, idealWidth: 145, maxWidth: 145)
-                        .accessibilityLabel("搜索文件")
+                        .accessibilityLabel(tr("搜索文件", "Search Files"))
                 }
                 HStack(spacing: 10) {
                     Button(action: choosePDFsToUpload) {
-                        Label("上传 PDF…", systemImage: "square.and.arrow.up")
+                        Label(tr("上传 PDF…", "Upload PDFs…"), systemImage: "square.and.arrow.up")
                     }
                     .disabled(!model.ready || model.busy)
-                    Button("移到文件夹…") {
+                    Button(tr("移到文件夹…", "Move to Folder…")) {
                         model.loadFolders()
                         filesToMove = FileMoveSelection(files: selected, initialFolder: "")
                     }
                     .disabled(!canMove)
                     if model.deviceFolders.contains(archive) {
-                        Button("归档…") {
+                        Button(tr("归档…", "Archive…")) {
                             model.loadFolders()
                             filesToMove = FileMoveSelection(files: selected, initialFolder: archive)
                         }
@@ -1157,18 +1160,18 @@ struct PaperDeskView: View {
                     }
                     Group {
                         if selectedFile?.isNote == false {
-                            Button("转为笔记…") { fileToConvert = selectedFile }
+                            Button(tr("转为笔记…", "Convert to Note…")) { fileToConvert = selectedFile }
                         }
-                        Button("重命名…", systemImage: "pencil") { fileToRename = selectedFile }
+                        Button(tr("重命名…", "Rename…"), systemImage: "pencil") { fileToRename = selectedFile }
                             .labelStyle(.iconOnly)
-                            .help("重命名选中的文件…")
-                        Button("删除文件…", systemImage: "trash") {
+                            .help(tr("重命名选中的文件…", "Rename the selected file…"))
+                        Button(tr("删除文件…", "Delete File…"), systemImage: "trash") {
                             guard let selectedFile else { return }
                             fileToDelete = selectedFile
                             confirmingFileDeletion = true
                         }
                         .labelStyle(.iconOnly)
-                        .help("删除选中的文件…")
+                        .help(tr("删除选中的文件…", "Delete the selected file…"))
                     }
                     .disabled(model.busy || selectedFile?.documentID == nil)
                 }
@@ -1182,12 +1185,12 @@ struct PaperDeskView: View {
                 emptyLibrary
             } else {
                 Table(files, selection: $selection) {
-                    TableColumn("文件名") { file in
+                    TableColumn(tr("文件名", "File Name")) { file in
                         Label(file.name, systemImage: file.isNote ? "doc.text" : "doc")
                             .lineLimit(1)
                             .truncationMode(.middle)
                     }
-                    TableColumn("设备文件夹") { file in
+                    TableColumn(tr("设备文件夹", "Device Folders")) { file in
                         Text(file.folder.isEmpty ? "Document" : file.folder)
                             .lineLimit(1)
                             .truncationMode(.middle)
@@ -1195,7 +1198,7 @@ struct PaperDeskView: View {
                     }
                     .width(min: 108, ideal: 150, max: 230)
                 }
-                .accessibilityLabel("电子纸文件列表")
+                .accessibilityLabel(tr("电子纸文件列表", "Digital Paper File List"))
                 .disabled(model.busy)
             }
 
@@ -1216,35 +1219,35 @@ struct PaperDeskView: View {
                         ProgressView(value: Double(model.progress), total: Double(model.total))
                             .frame(maxWidth: 190)
                     } else if !files.isEmpty {
-                        Text(selected.isEmpty ? "\(files.count) 份 PDF" : "已选 \(selected.count) / \(files.count) 份")
+                        Text(selected.isEmpty ? tr("\(files.count) 份 PDF", "\(files.count) PDF\(files.count == 1 ? "" : "s")") : tr("已选 \(selected.count) / \(files.count) 份", "\(selected.count) of \(files.count) selected"))
                             .font(.caption).foregroundStyle(.secondary)
                     }
                 }
                 Spacer()
-                if model.canCancel { Button("停止") { model.cancel() } }
+                if model.canCancel { Button(tr("停止", "Stop")) { model.cancel() } }
                 Button {
                     model.loadFolders()
                     showNewFolder = true
                 } label: {
-                    Label("新建文件夹…", systemImage: "folder.badge.plus")
+                    Label(tr("新建文件夹…", "New Folder…"), systemImage: "folder.badge.plus")
                 }
                 .disabled(!model.ready || model.busy)
                 Button {
                     model.loadFolders()
                     showDeleteFolder = true
                 } label: {
-                    Label("删除文件夹…", systemImage: "trash")
+                    Label(tr("删除文件夹…", "Delete Folder…"), systemImage: "trash")
                 }
                 .disabled(!model.ready || model.busy)
                 Button {
                     model.export(exportFiles, overwrite: overwrite)
                 } label: {
-                    Label(exportFiles.isEmpty ? "导出 PDF" : "导出 \(exportFiles.count) 份 PDF", systemImage: "square.and.arrow.down")
+                    Label(exportFiles.isEmpty ? tr("导出 PDF", "Export PDFs") : tr("导出 \(exportFiles.count) 份 PDF", "Export \(exportFiles.count) PDF\(exportFiles.count == 1 ? "" : "s")"), systemImage: "square.and.arrow.down")
                 }
                 .buttonStyle(.borderedProminent)
                 .controlSize(.large)
                 .disabled(exportFiles.isEmpty || model.busy)
-                .help("有选中项时导出所选文件，否则导出当前列表。")
+                .help(tr("有选中项时导出所选文件，否则导出当前列表。", "Export selected files, or all files in the current list when nothing is selected."))
             }
             .padding(.horizontal, 22)
             .padding(.vertical, 14)
@@ -1256,15 +1259,15 @@ struct PaperDeskView: View {
         VStack(spacing: 12) {
             if model.operation == .list {
                 ProgressView()
-                Text("正在读取设备文件").font(.headline)
+                Text(tr("正在读取设备文件", "Reading device files")).font(.headline)
             } else {
                 Image(systemName: model.ready ? "doc.text.magnifyingglass" : "doc.on.doc")
                     .font(.system(size: 38, weight: .light))
                     .foregroundStyle(accent)
-                Text(model.ready ? "没有匹配的 PDF" : "连接电子纸后查看文件")
+                Text(model.ready ? tr("没有匹配的 PDF", "No matching PDFs") : tr("连接电子纸后查看文件", "Connect to Digital Paper to view files"))
                     .font(.headline)
                 if !model.ready {
-                    Text("将 Mac 和电子纸连接到同一个局域网。")
+                    Text(tr("将 Mac 和电子纸连接到同一个局域网。", "Connect your Mac and Digital Paper to the same local network."))
                         .font(.callout).foregroundStyle(.secondary)
                 }
             }
@@ -1285,13 +1288,13 @@ private struct RenameFileSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("重命名文件").font(.title2.bold())
+            Text(tr("重命名文件", "Rename File")).font(.title2.bold())
             Text(file.path).font(.callout).foregroundStyle(.secondary)
-            TextField("新文件名", text: $name)
+            TextField(tr("新文件名", "New File Name"), text: $name)
                 .textFieldStyle(.roundedBorder)
                 .focused($nameFocused)
                 .disabled(model.busy)
-            Text("可省略 .pdf 后缀").font(.caption).foregroundStyle(.secondary)
+            Text(tr("可省略 .pdf 后缀", "The .pdf extension is optional")).font(.caption).foregroundStyle(.secondary)
             if model.operation == .renameFile {
                 ProgressView(model.status).controlSize(.small)
             } else if submitted, let problem = model.problem {
@@ -1301,10 +1304,10 @@ private struct RenameFileSheet: View {
             }
             HStack {
                 Spacer()
-                Button("取消") { dismiss() }
+                Button(tr("取消", "Cancel")) { dismiss() }
                     .keyboardShortcut(.cancelAction)
                     .disabled(model.busy)
-                Button("重命名") {
+                Button(tr("重命名", "Rename")) {
                     submitted = true
                     model.renameFile(file, to: trimmedName)
                 }
@@ -1334,7 +1337,7 @@ private struct ConvertNoteSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("转为电子纸原生笔记").font(.title2.bold())
+            Text(tr("转为电子纸原生笔记", "Convert to a Digital Paper Note")).font(.title2.bold())
             Text(file.path).font(.callout).foregroundStyle(.secondary)
             if model.busy {
                 ProgressView(model.status).controlSize(.small)
@@ -1343,20 +1346,20 @@ private struct ConvertNoteSheet: View {
                     .foregroundStyle(.orange)
                     .fixedSize(horizontal: false, vertical: true)
             } else {
-                Text("写入 PDF 的笔记属性，保留文件路径和全部页面。电子纸确认类型后，文件会出现在本机的「所有笔记」。")
+                Text(tr("写入 PDF 的笔记属性，保留文件路径和全部页面。电子纸确认类型后，文件会出现在本机的「所有笔记」。", "Adds note metadata to the PDF and preserves its path and all pages. After Digital Paper verifies the type, the file appears in All Notes on the device."))
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
             HStack {
                 Spacer()
-                Button("取消") { dismiss() }
+                Button(tr("取消", "Cancel")) { dismiss() }
                     .keyboardShortcut(.cancelAction)
                     .disabled(model.busy)
                 if submitted && model.conversionNeedsVerification {
-                    Button("验证设备…") { model.verifyFileTransferDevice() }
+                    Button(tr("验证设备…", "Verify Device…")) { model.verifyFileTransferDevice() }
                         .disabled(model.busy)
                 } else {
-                    Button("转换") {
+                    Button(tr("转换", "Convert")) {
                         submitted = true
                         model.convertToNote(file)
                     }
@@ -1396,7 +1399,7 @@ private struct UploadPDFSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            Text("上传 PDF 到电子纸").font(.title2.bold())
+            Text(tr("上传 PDF 到电子纸", "Upload PDFs to Digital Paper")).font(.title2.bold())
             if !model.busy && !model.uploadResults.isEmpty {
                 Text(model.status).font(.headline)
                 ScrollView {
@@ -1405,7 +1408,7 @@ private struct UploadPDFSheet: View {
                             if let file = item.file {
                                 Label(file.path, systemImage: "checkmark.circle")
                             } else {
-                                Label("\(item.name) · \(item.status == .skipped ? "已跳过" : "上传失败")",
+                                Label("\(item.name) · \(item.status == .skipped ? tr("已跳过", "Skipped") : tr("上传失败", "Upload failed"))",
                                     systemImage: item.status == .skipped ? "arrow.turn.down.right" : "exclamationmark.circle")
                             }
                             if let message = item.message {
@@ -1422,14 +1425,14 @@ private struct UploadPDFSheet: View {
                 }
                 HStack {
                     Spacer()
-                    Button("完成") {
+                    Button(tr("完成", "Done")) {
                         onUploaded(model.uploadResults.compactMap(\.file))
                         dismiss()
                     }
                     .keyboardShortcut(.defaultAction)
                 }
             } else {
-                Text("已选择 \(pdfs.urls.count) 份 PDF")
+                Text(tr("已选择 \(pdfs.urls.count) 份 PDF", "\(pdfs.urls.count) PDF\(pdfs.urls.count == 1 ? "" : "s") selected"))
                 ScrollView {
                     VStack(alignment: .leading, spacing: 6) {
                         ForEach(pdfs.urls, id: \.self) { url in
@@ -1440,7 +1443,7 @@ private struct UploadPDFSheet: View {
                 }
                 .frame(maxHeight: 72)
                 if !model.deviceFolders.isEmpty {
-                    DeviceFolderPicker(title: "目标文件夹", paths: model.deviceFolders, selection: $destination)
+                    DeviceFolderPicker(title: tr("目标文件夹", "Destination Folder"), paths: model.deviceFolders, selection: $destination)
                         .disabled(model.busy)
                 }
                 if model.operation == .upload {
@@ -1460,18 +1463,18 @@ private struct UploadPDFSheet: View {
                 }
                 HStack {
                     Spacer()
-                    Button("取消") {
+                    Button(tr("取消", "Cancel")) {
                         if model.busy { model.cancel() }
                         dismiss()
                     }
                     .keyboardShortcut(.cancelAction)
                     .disabled(model.busy && !model.canCancel)
                     if !model.busy && model.uploadNeedsVerification {
-                        Button("验证设备…") { model.verifyFileTransferDevice() }
+                        Button(tr("验证设备…", "Verify Device…")) { model.verifyFileTransferDevice() }
                     } else if !model.busy && !model.foldersReady {
-                        Button("重新读取文件夹") { model.loadFolders(force: true) }
+                        Button(tr("重新读取文件夹", "Reload Folders")) { model.loadFolders(force: true) }
                     }
-                    Button("上传") { model.uploadPDFs(pdfs.urls, to: destination) }
+                    Button(tr("上传", "Upload")) { model.uploadPDFs(pdfs.urls, to: destination) }
                         .keyboardShortcut(.defaultAction)
                         .buttonStyle(.borderedProminent)
                         .disabled(model.busy || model.uploadNeedsVerification || !model.foldersReady
@@ -1504,20 +1507,20 @@ private struct NewFolderSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            Text("新建电子纸文件夹").font(.title2.bold())
+            Text(tr("新建电子纸文件夹", "New Digital Paper Folder")).font(.title2.bold())
 
             if !model.busy, let path = model.createdFolder {
                 Label(path, systemImage: "checkmark.circle")
                     .textSelection(.enabled)
                 HStack {
                     Spacer()
-                    Button("完成") { dismiss() }.keyboardShortcut(.defaultAction)
+                    Button(tr("完成", "Done")) { dismiss() }.keyboardShortcut(.defaultAction)
                 }
             } else {
                 if !model.deviceFolders.isEmpty {
-                    DeviceFolderPicker(title: "上级目录", paths: model.deviceFolders, selection: $parent)
+                    DeviceFolderPicker(title: tr("上级目录", "Parent Folder"), paths: model.deviceFolders, selection: $parent)
                         .disabled(model.busy)
-                    TextField("文件夹名称", text: $name)
+                    TextField(tr("文件夹名称", "Folder Name"), text: $name)
                         .textFieldStyle(.roundedBorder)
                         .disabled(model.busy)
                 }
@@ -1534,17 +1537,17 @@ private struct NewFolderSheet: View {
                 }
                 HStack {
                     Spacer()
-                    Button("取消") {
+                    Button(tr("取消", "Cancel")) {
                         if model.busy { model.cancel() }
                         dismiss()
                     }
                     .keyboardShortcut(.cancelAction)
                     .disabled(model.busy && !model.canCancel)
                     if !model.busy && (model.deviceFolders.isEmpty || model.problem != nil) {
-                        Button("重新读取") { model.loadFolders(force: true) }
+                        Button(tr("重新读取", "Reload")) { model.loadFolders(force: true) }
                     }
                     if !model.deviceFolders.isEmpty {
-                        Button("创建") { model.createFolder(name: name, parent: parent) }
+                        Button(tr("创建", "Create")) { model.createFolder(name: name, parent: parent) }
                             .keyboardShortcut(.defaultAction)
                             .buttonStyle(.borderedProminent)
                             .disabled(model.busy || !model.foldersReady || !model.deviceFolders.contains(parent)
@@ -1572,22 +1575,22 @@ private struct DeleteFolderSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            Text("删除电子纸文件夹").font(.title2.bold())
+            Text(tr("删除电子纸文件夹", "Delete Digital Paper Folder")).font(.title2.bold())
 
             if !model.busy, let deleted = model.deletedFolder {
-                Label("已删除 \(deleted)", systemImage: "checkmark.circle")
+                Label(tr("已删除 \(deleted)", "Deleted \(deleted)"), systemImage: "checkmark.circle")
                     .textSelection(.enabled)
                 HStack {
                     Spacer()
-                    Button("完成") { dismiss() }.keyboardShortcut(.defaultAction)
+                    Button(tr("完成", "Done")) { dismiss() }.keyboardShortcut(.defaultAction)
                 }
             } else {
                 if !folders.isEmpty {
-                    DeviceFolderPicker(title: "文件夹", paths: model.deviceFolders, unavailable: "Document",
+                    DeviceFolderPicker(title: tr("文件夹", "Folder"), paths: model.deviceFolders, unavailable: "Document",
                         selection: $path)
                         .disabled(model.busy)
                 } else if !model.busy && model.problem == nil {
-                    Text("电子纸上没有可删除的文件夹。")
+                    Text(tr("电子纸上没有可删除的文件夹。", "There are no folders to delete on Digital Paper."))
                 }
                 if model.busy {
                     HStack {
@@ -1602,19 +1605,19 @@ private struct DeleteFolderSheet: View {
                 }
                 HStack {
                     Spacer()
-                    Button("取消") {
+                    Button(tr("取消", "Cancel")) {
                         if model.busy { model.cancel() }
                         dismiss()
                     }
                     .keyboardShortcut(.cancelAction)
                     .disabled(model.busy && !model.canCancel)
                     if !model.busy && model.problem != nil {
-                        Button("重新读取") {
+                        Button(tr("重新读取", "Reload")) {
                             path = ""
                             model.loadFolders(force: true)
                         }
                     }
-                    Button("删除…", role: .destructive) { confirming = true }
+                    Button(tr("删除…", "Delete…"), role: .destructive) { confirming = true }
                         .disabled(model.busy || !model.foldersReady || !folders.contains(path))
                 }
             }
@@ -1622,11 +1625,11 @@ private struct DeleteFolderSheet: View {
         .padding(24)
         .frame(width: 520)
         .interactiveDismissDisabled(model.busy)
-        .alert("永久删除文件夹？", isPresented: $confirming, presenting: path) { target in
-            Button("取消", role: .cancel) {}
-            Button("永久删除", role: .destructive) { model.deleteFolder(target) }
+        .alert(tr("永久删除文件夹？", "Permanently delete folder?"), isPresented: $confirming, presenting: path) { target in
+            Button(tr("取消", "Cancel"), role: .cancel) {}
+            Button(tr("永久删除", "Delete Permanently"), role: .destructive) { model.deleteFolder(target) }
         } message: { target in
-            Text("\(target)\n\n目录中的笔记、PDF 和子文件夹也会被删除。此操作无法撤销。")
+            Text(tr("\(target)\n\n目录中的笔记、PDF 和子文件夹也会被删除。此操作无法撤销。", "\(target)\n\nAll notes, PDFs, and subfolders inside this folder will also be deleted. This action cannot be undone."))
         }
     }
 }
@@ -1651,7 +1654,7 @@ private struct MoveFilesSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            Text("移动电子纸文件").font(.title2.bold())
+            Text(tr("移动电子纸文件", "Move Digital Paper Files")).font(.title2.bold())
             if !model.busy && !model.moveResults.isEmpty {
                 Text(model.status).font(.headline)
                 ScrollView {
@@ -1676,10 +1679,10 @@ private struct MoveFilesSheet: View {
                 }
                 HStack {
                     Spacer()
-                    Button("完成") { dismiss() }.keyboardShortcut(.defaultAction)
+                    Button(tr("完成", "Done")) { dismiss() }.keyboardShortcut(.defaultAction)
                 }
             } else {
-                Text("已选择 \(request.files.count) 份 PDF")
+                Text(tr("已选择 \(request.files.count) 份 PDF", "\(request.files.count) PDF\(request.files.count == 1 ? "" : "s") selected"))
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 4) {
                         ForEach(request.files) { file in
@@ -1691,12 +1694,12 @@ private struct MoveFilesSheet: View {
                 }
                 .frame(maxHeight: 60)
                 if !folders.isEmpty {
-                    DeviceFolderPicker(title: "目标文件夹", paths: model.deviceFolders, unavailable: sourceFolder,
+                    DeviceFolderPicker(title: tr("目标文件夹", "Destination Folder"), paths: model.deviceFolders, unavailable: sourceFolder,
                         selection: $destination)
                         .disabled(model.busy)
-                    Text("目标目录中的同名项目会跳过。").font(.caption).foregroundStyle(.secondary)
+                    Text(tr("目标目录中的同名项目会跳过。", "Items with the same name in the destination will be skipped.")).font(.caption).foregroundStyle(.secondary)
                 } else if !model.busy && model.problem == nil {
-                    Text("没有其他可用的文件夹。")
+                    Text(tr("没有其他可用的文件夹。", "No other folders are available."))
                 }
                 if model.operation == .moveFiles {
                     ProgressView(value: Double(model.progress), total: Double(model.total)) {
@@ -1715,19 +1718,19 @@ private struct MoveFilesSheet: View {
                 }
                 HStack {
                     Spacer()
-                    Button("取消") {
+                    Button(tr("取消", "Cancel")) {
                         if model.busy { model.cancel() }
                         dismiss()
                     }
                     .keyboardShortcut(.cancelAction)
                     .disabled(model.busy && !model.canCancel)
                     if !model.busy && model.problem != nil {
-                        Button("重新读取") {
+                        Button(tr("重新读取", "Reload")) {
                             destination = ""
                             model.loadFolders(force: true)
                         }
                     }
-                    Button("移动 \(request.files.count) 份") { model.moveFiles(request.files, to: destination) }
+                    Button(tr("移动 \(request.files.count) 份", "Move \(request.files.count) File\(request.files.count == 1 ? "" : "s")")) { model.moveFiles(request.files, to: destination) }
                         .buttonStyle(.borderedProminent)
                         .disabled(model.busy || !model.foldersReady || !folders.contains(destination))
                 }
@@ -1742,10 +1745,10 @@ private struct MoveFilesSheet: View {
 private extension PaperMoveResult.Status {
     var title: String {
         switch self {
-        case .moved: "已移动"
-        case .skipped: "已跳过"
-        case .failed: "移动失败"
-        case .unconfirmed: "未确认"
+        case .moved: tr("已移动", "Moved")
+        case .skipped: tr("已跳过", "Skipped")
+        case .failed: tr("移动失败", "Move failed")
+        case .unconfirmed: tr("未确认", "Unconfirmed")
         }
     }
 
@@ -1773,40 +1776,40 @@ private struct ClockSettings: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            Text("电子纸系统时间").font(.title2.bold())
-            LabeledContent("设备地址", value: model.host.isEmpty ? "自动发现" : model.host)
+            Text(tr("电子纸系统时间", "Digital Paper System Time")).font(.title2.bold())
+            LabeledContent(tr("设备地址", "Device Address"), value: model.host.isEmpty ? tr("自动发现", "Auto-discover") : model.host)
 
             let clock = model.clock
             if let instant = clock?.instant {
-                LabeledContent(clock?.fromResponseHeader == true ? "设备时间（响应读回）" : "设备时间") {
+                LabeledContent(clock?.fromResponseHeader == true ? tr("设备时间（响应读回）", "Device Time (from response)") : tr("设备时间", "Device Time")) {
                     Text(instant.formatted(dateFormat))
                         .monospacedDigit()
                 }
             }
-            LabeledContent(model.clock?.timeZone == nil ? "Mac 时区" : "设备时区") {
+            LabeledContent(model.clock?.timeZone == nil ? tr("Mac 时区", "Mac Time Zone") : tr("设备时区", "Device Time Zone")) {
                 Text(displayTimeZone.abbreviation(for: selectedDate) ?? displayTimeZone.identifier)
                     .help(displayTimeZone.identifier)
             }
 
             HStack {
-                Button("重新读取") { model.readClock() }
-                Button("同步 Mac 时间") { model.setClock() }
+                Button(tr("重新读取", "Reload")) { model.readClock() }
+                Button(tr("同步 Mac 时间", "Sync with Mac")) { model.setClock() }
                     .buttonStyle(.borderedProminent)
             }
             .disabled(model.busy)
 
             Divider()
             HStack {
-                DatePicker("手动设置", selection: $selectedDate, displayedComponents: [.date, .hourAndMinute])
+                DatePicker(tr("手动设置", "Set Manually"), selection: $selectedDate, displayedComponents: [.date, .hourAndMinute])
                     .environment(\.timeZone, displayTimeZone)
                 Spacer()
-                Button("应用") {
+                Button(tr("应用", "Apply")) {
                     var calendar = Calendar.current
                     calendar.timeZone = displayTimeZone
                     let minute = calendar.dateInterval(of: .minute, for: selectedDate)?.start
                     model.setClock(minute ?? selectedDate)
                 }
-                .accessibilityLabel("应用手动设置")
+                .accessibilityLabel(tr("应用手动设置", "Apply Manual Time"))
             }
             .disabled(model.busy)
 
@@ -1820,7 +1823,7 @@ private struct ClockSettings: View {
                 if model.busy { ProgressView().controlSize(.small) }
                 Text(model.status).font(.callout).foregroundStyle(.secondary)
                 Spacer()
-                Button("完成") { dismiss() }.disabled(model.busy)
+                Button(tr("完成", "Done")) { dismiss() }.disabled(model.busy)
             }
         }
         .padding(24)
@@ -1838,14 +1841,14 @@ private struct PairingSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text("为电子纸配对").font(.title2.bold())
-            Text("输入电子纸屏幕上当前显示的 PIN。")
-            SecureField("配对 PIN", text: $pin)
+            Text(tr("为电子纸配对", "Pair Digital Paper")).font(.title2.bold())
+            Text(tr("输入电子纸屏幕上当前显示的 PIN。", "Enter the PIN currently displayed on the Digital Paper screen."))
+            SecureField(tr("配对 PIN", "Pairing PIN"), text: $pin)
                 .textFieldStyle(.roundedBorder)
             HStack {
                 Spacer()
-                Button("取消", action: onCancel).keyboardShortcut(.cancelAction)
-                Button("配对") { onSubmit(pin) }
+                Button(tr("取消", "Cancel"), action: onCancel).keyboardShortcut(.cancelAction)
+                Button(tr("配对", "Pair")) { onSubmit(pin) }
                     .keyboardShortcut(.defaultAction)
                     .buttonStyle(.borderedProminent)
                     .disabled(!valid)
@@ -1867,8 +1870,8 @@ private final class PaperDeskAppDelegate: NSObject, NSApplicationDelegate {
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         if let button = item.button {
             button.image = NSImage(systemSymbolName: "camera", accessibilityDescription: nil)
-            button.setAccessibilityLabel("截取电子纸屏幕")
-            button.toolTip = "单击截取电子纸屏幕并复制到剪贴板"
+            button.setAccessibilityLabel(tr("截取电子纸屏幕", "Capture Digital Paper Screen"))
+            button.toolTip = tr("单击截取电子纸屏幕并复制到剪贴板", "Capture the Digital Paper screen and copy it to the clipboard")
             button.target = self
             button.action = #selector(captureScreenshot)
         }
@@ -1886,7 +1889,7 @@ private final class PaperDeskAppDelegate: NSObject, NSApplicationDelegate {
     @objc func captureScreenshot() {
         feedback?.cancel()
         screenshotItem?.button?.isEnabled = false
-        screenshotItem?.button?.toolTip = "正在截取电子纸屏幕…"
+        screenshotItem?.button?.toolTip = tr("正在截取电子纸屏幕…", "Capturing Digital Paper screen…")
         model.takeScreenshot { [weak self] copied, message in
             guard let self else { return }
             screenshotItem?.button?.isEnabled = true
@@ -1911,10 +1914,10 @@ private struct ScreenshotCommands: Commands {
     let capture: () -> Void
 
     var body: some Commands {
-        CommandMenu("截图") {
-            Button("截取电子纸屏幕", action: capture)
+        CommandMenu(tr("截图", "Screenshot")) {
+            Button(tr("截取电子纸屏幕", "Capture Digital Paper Screen"), action: capture)
                 .disabled(model.busy)
-            Button("另存最近截图…") { model.saveLatestScreenshot() }
+            Button(tr("另存最近截图…", "Save Latest Screenshot…")) { model.saveLatestScreenshot() }
                 .disabled(model.latestScreenshot == nil || model.busy)
         }
     }

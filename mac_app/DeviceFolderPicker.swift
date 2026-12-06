@@ -2,6 +2,7 @@ import SwiftUI
 
 private struct FolderTree {
     static let root = "Document"
+    static var rootName: String { tr("主目录", "Root Folder") }
 
     struct Row: Identifiable {
         let path: String
@@ -10,7 +11,7 @@ private struct FolderTree {
 
         var id: String { path }
         var name: String {
-            path == FolderTree.root ? "主目录" : String(path.split(separator: "/").last ?? "")
+            path == FolderTree.root ? FolderTree.rootName : String(path.split(separator: "/").last ?? "")
         }
     }
 
@@ -47,7 +48,7 @@ private struct FolderTree {
         if !filter.isEmpty {
             return folders.filter { path in
                 path != unavailable && (path.localizedStandardContains(filter)
-                    || (path == Self.root && "主目录".localizedStandardContains(filter)))
+                    || (path == Self.root && Self.rootName.localizedStandardContains(filter)))
             }.sorted(by: Self.pathOrder).map { Row(path: $0, depth: 0, hasChildren: false) }
         }
         guard !folders.isEmpty else { return [] }
@@ -82,7 +83,7 @@ struct DeviceFolderPicker: View {
                 Spacer(minLength: 12)
                 Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
                     .accessibilityHidden(true)
-                TextField("搜索文件夹", text: $query)
+                TextField(tr("搜索文件夹", "Search Folders"), text: $query)
                     .textFieldStyle(.roundedBorder)
                     .frame(width: 188)
                     .onSubmit {
@@ -100,13 +101,13 @@ struct DeviceFolderPicker: View {
                         .allowsHitTesting(false)
                 }
                 .frame(height: 176)
-            Label(selectedPath.map { "已选 \($0)" } ?? "请选择文件夹",
+            Label(selectedPath.map { tr("已选 \($0)", "Selected \($0)") } ?? tr("请选择文件夹", "Select a folder"),
                   systemImage: selectedPath == nil ? "folder" : "checkmark.circle")
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .lineLimit(2)
                 .truncationMode(.middle)
-                .help(selectedPath ?? "请选择文件夹")
+                .help(selectedPath ?? tr("请选择文件夹", "Select a folder"))
         }
     }
 }
@@ -139,7 +140,7 @@ struct DeviceFolderList: View {
         .accessibilityLabel(title)
         .overlay {
             if rows.isEmpty {
-                Text("没有匹配的文件夹").foregroundStyle(.secondary)
+                Text(tr("没有匹配的文件夹", "No matching folders")).foregroundStyle(.secondary)
                     .allowsHitTesting(false)
             }
         }
@@ -165,7 +166,7 @@ struct DeviceFolderList: View {
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.borderless)
-                .accessibilityLabel(isExpanded ? "折叠\(row.name)" : "展开\(row.name)")
+                .accessibilityLabel(isExpanded ? tr("折叠\(row.name)", "Collapse \(row.name)") : tr("展开\(row.name)", "Expand \(row.name)"))
             } else if !searchable {
                 Color.clear.frame(width: 18, height: 1).accessibilityHidden(true)
             }
