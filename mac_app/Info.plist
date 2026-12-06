@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>CFBundleDevelopmentRegion</key>
+    <string>zh_CN</string>
+    <key>CFBundleDisplayName</key>
+    <string>Paper Desk</string>
+    <key>CFBundleExecutable</key>
+    <string>PaperDesk</string>
+    <key>CFBundleIdentifier</key>
+    <string>local.paperdesk</string>
+    <key>CFBundleIconFile</key>
+    <string>PaperDesk.icns</string>
+    <key>CFBundleInfoDictionaryVersion</key>
+    <string>6.0</string>
+    <key>CFBundleName</key>
+    <string>Paper Desk</string>
+    <key>CFBundlePackageType</key>
+    <string>APPL</string>
+    <key>CFBundleShortVersionString</key>
+    <string>1.2</string>
+    <key>CFBundleURLTypes</key>
+    <array>
+        <dict>
+            <key>CFBundleTypeRole</key>
+            <string>Viewer</string>
+            <key>CFBundleURLName</key>
+            <string>local.paperdesk.screenshot</string>
+            <key>CFBundleURLSchemes</key>
+            <array>
+                <string>paperdesk</string>
+            </array>
+        </dict>
+    </array>
+    <key>CFBundleVersion</key>
+    <string>4</string>
+    <key>LSApplicationCategoryType</key>
+    <string>public.app-category.utilities</string>
+    <key>LSMinimumSystemVersion</key>
+    <string>14.0</string>
+    <key>NSBonjourServices</key>
+    <array>
+        <string>_digitalpaper._tcp</string>
+        <string>_dp_fujitsu._tcp</string>
+        <string>_dp_readmoo._tcp</string>
+    </array>
+    <key>NSLocalNetworkUsageDescription</key>
+    <string>Paper Desk 需要访问本地网络来连接电子纸并传输 PDF。</string>
+</dict>
+</plist>
