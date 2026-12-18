@@ -211,8 +211,9 @@ final class PaperDeskModel: ObservableObject {
             completion(false, tr("Paper Desk 正在处理另一项操作。", "Paper Desk is already running another operation."))
             return
         }
-        let target = host.isEmpty ? connectedAddress : host
-        guard let target, !target.isEmpty else {
+        let savedAddress = UserDefaults.standard.string(forKey: "lastConnectedAddress") ?? ""
+        let target = !host.isEmpty ? host : (connectedAddress ?? savedAddress)
+        guard !target.isEmpty else {
             problem = tr("请先在 Paper Desk 连接电子纸。", "Connect your Digital Paper in Paper Desk first.")
             completion(false, problem ?? "")
             return
@@ -539,6 +540,9 @@ final class PaperDeskModel: ObservableObject {
         switch event.type {
         case "connected":
             connectedAddress = event.address
+            if let address = event.address, !address.isEmpty {
+                UserDefaults.standard.set(address, forKey: "lastConnectedAddress")
+            }
         case "screenshot":
             if operation == .screenshot { pendingScreenshot = event.image }
         case "document":
@@ -732,6 +736,7 @@ final class PaperDeskModel: ObservableObject {
         case .wifiProfile:
             loadedAddress = nil
             connectedAddress = nil
+            UserDefaults.standard.removeObject(forKey: "lastConnectedAddress")
             files = []
             deviceFolders = []
             folderAddress = nil
@@ -1868,6 +1873,8 @@ private final class PaperDeskAppDelegate: NSObject, NSApplicationDelegate, Obser
     let model = PaperDeskModel()
     private var screenshotItem: NSStatusItem?
     private var feedback: Task<Void, Never>?
+    private var hasFinishedLaunching = false
+    private var pendingBackgroundScreenshot = false
 
 #if PAPER_DESK_SPARKLE
     @Published private(set) var canCheckForUpdates = false
@@ -1893,6 +1900,10 @@ private final class PaperDeskAppDelegate: NSObject, NSApplicationDelegate, Obser
     }
 #endif
 
+    func applicationWillFinishLaunching(_ notification: Notification) {
+        installURLHandler()
+    }
+
     func applicationDidFinishLaunching(_ notification: Notification) {
 #if PAPER_DESK_SPARKLE
         updaterController.startUpdater()
@@ -1907,14 +1918,63 @@ private final class PaperDeskAppDelegate: NSObject, NSApplicationDelegate, Obser
             button.action = #selector(captureScreenshot)
         }
         screenshotItem = item
+        installURLHandler()
+        hasFinishedLaunching = true
+        if pendingBackgroundScreenshot {
+            pendingBackgroundScreenshot = false
+            for window in NSApp.windows where window.identifier?.rawValue == "main" {
+                window.close()
+            }
+            captureScreenshot()
+        }
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
 
     func application(_ application: NSApplication, open urls: [URL]) {
-        if urls.contains(where: { $0.absoluteString == "paperdesk://screenshot" }) {
-            captureScreenshot()
+        if urls.contains(where: Self.isScreenshotURL) {
+            triggerBackgroundScreenshot()
         }
+    }
+
+    private func installURLHandler() {
+        NSAppleEventManager.shared().setEventHandler(
+            self,
+            andSelector: #selector(handleGetURL(_:withReplyEvent:)),
+            forEventClass: AEEventClass(kInternetEventClass),
+            andEventID: AEEventID(kAEGetURL)
+        )
+    }
+
+    @objc private func handleGetURL(_ event: NSAppleEventDescriptor, withReplyEvent replyEvent: NSAppleEventDescriptor) {
+        let urls = Self.extractURLs(from: event)
+        if urls.contains(where: Self.isScreenshotURL) {
+            triggerBackgroundScreenshot()
+        }
+    }
+
+    private func triggerBackgroundScreenshot() {
+        if hasFinishedLaunching {
+            captureScreenshot()
+        } else {
+            pendingBackgroundScreenshot = true
+        }
+    }
+
+    private static func extractURLs(from event: NSAppleEventDescriptor) -> [URL] {
+        guard let descriptor = event.paramDescriptor(forKeyword: AEKeyword(keyDirectObject)) else { return [] }
+        if descriptor.descriptorType == typeAEList {
+            guard descriptor.numberOfItems > 0 else { return [] }
+            return (1...descriptor.numberOfItems).compactMap { index in
+                descriptor.atIndex(index)?.stringValue.flatMap(URL.init(string:))
+            }
+        }
+        return descriptor.stringValue.flatMap(URL.init(string:)).map { [$0] } ?? []
+    }
+
+    private static func isScreenshotURL(_ url: URL) -> Bool {
+        url.scheme?.caseInsensitiveCompare("paperdesk") == .orderedSame
+            && url.host?.caseInsensitiveCompare("screenshot") == .orderedSame
     }
 
     @objc func captureScreenshot() {
@@ -1982,6 +2042,7 @@ struct PaperDeskApp: App {
     var body: some Scene {
         Window("Paper Desk", id: "main") { PaperDeskView(model: delegate.model) }
             .defaultSize(width: 1000, height: 620)
+            .handlesExternalEvents(matching: [])
             .commands { PaperDeskCommands(delegate: delegate, model: delegate.model) }
     }
 }
